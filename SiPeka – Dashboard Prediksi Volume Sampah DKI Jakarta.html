@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>SiPeka – Sistem Prediksi Volume Pengangkutan Sampah DKI Jakarta</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config={theme:{extend:{colors:{bg:'var(--bg)',panel:'var(--panel)',ink:'var(--ink)',mut:'var(--mut)',line:'var(--line)',acc:'var(--acc)',grn:'var(--grn)'},fontFamily:{head:['"Bricolage Grotesque"','system-ui','sans-serif'],sans:['"Instrument Sans"','system-ui','sans-serif']}}}}
+</script>
+<style>
+:root{--bg:#EDF1EC;--panel:#FBFCFA;--ink:#14211C;--mut:#5E6D66;--line:#D6DFD8;--acc:#E8590C;--grn:#1F6F54;--band:rgba(232,89,12,.14);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1714;--panel:#16211D;--ink:#E7EFEA;--mut:#93A59C;--line:#26362F;--acc:#FF8A4C;--grn:#4FB38A;--band:rgba(255,138,76,.16);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1714;--panel:#16211D;--ink:#E7EFEA;--mut:#93A59C;--line:#26362F;--acc:#FF8A4C;--grn:#4FB38A;--band:rgba(255,138,76,.16);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:"Instrument Sans",system-ui,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.view{display:none}.view.on{display:block;animation:in .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.navb{transition:background .2s,color .2s}
+.navb.on{background:var(--ink);color:var(--bg)}
+.chip{transition:all .2s;border:1px solid var(--line)}
+.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.bar{transition:height .7s cubic-bezier(.2,.7,.2,1);height:0}
+.line-h{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.4s cubic-bezier(.4,0,.2,1)}
+.line-h.go{stroke-dashoffset:0}
+.fade-p{opacity:0;transition:opacity .8s .9s}.fade-p.go{opacity:1}
+.zone{fill:var(--panel);stroke:var(--line);stroke-width:1.5;transition:fill .3s,stroke .3s}
+.zone.on{fill:var(--band);stroke:var(--acc)}
+.flow{stroke-dasharray:7 7;animation:flow 1.2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-14}}
+.row{transition:background .15s}.row:hover{background:var(--bg)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.line-h{stroke-dashoffset:0}.fade-p{opacity:1}}
+</style>
+</head>
+<body>
+
+<!-- Sidebar desktop -->
+<aside class="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col justify-between p-5 border-r border-line bg-panel">
+  <div>
+    <div class="flex items-center gap-2.5 mb-8">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="var(--acc)"/><path d="M7 20h13v-8h-9l-4 4zM20 14h5l3 4v2h-8z" fill="#fff"/><circle cx="12" cy="23" r="2.4" fill="#fff" stroke="var(--acc)" stroke-width="1.5"/><circle cx="24" cy="23" r="2.4" fill="#fff" stroke="var(--acc)" stroke-width="1.5"/></svg>
+      <div><div class="font-head font-extrabold text-xl leading-none">SiPeka</div><div class="text-[11px] text-mut mt-1">DKI Jakarta</div></div>
+    </div>
+    <nav class="space-y-1.5" id="sideNav"></nav>
+  </div>
+  <div class="text-xs text-mut leading-relaxed">
+    <div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-grn animate-pulse"></span>Model aktif</div>
+    Data contoh untuk prototipe tampilan.
+  </div>
+</aside>
+
+<!-- Header mobile -->
+<header class="lg:hidden sticky top-0 z-20 flex items-center gap-2.5 px-4 py-3 bg-panel/90 backdrop-blur border-b border-line" style="padding-top:calc(.75rem + env(safe-area-inset-top,0px));margin-top:calc(-1*env(safe-area-inset-top,0px))">
+  <svg width="28" height="28" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="var(--acc)"/><path d="M7 20h13v-8h-9l-4 4zM20 14h5l3 4v2h-8z" fill="#fff"/></svg>
+  <span class="font-head font-extrabold text-lg">SiPeka</span>
+  <span class="ml-auto text-xs text-mut num" id="todayM"></span>
+</header>
+
+<main class="lg:ml-60 px-4 sm:px-6 lg:px-10 pt-5 lg:pt-9 pb-28 lg:pb-12 max-w-[1280px]">
+
+<!-- ============ RINGKASAN ============ -->
+<section id="v-ringkasan" class="view on">
+  <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
+    <div class="max-w-2xl">
+      <p class="text-sm text-mut mb-2" id="heroDate"></p>
+      <h1 class="font-head font-extrabold text-3xl sm:text-4xl lg:text-[44px] leading-[1.05]" id="heroH"></h1>
+    </div>
+    <div class="flex flex-wrap gap-2" id="chipsR" role="group" aria-label="Pilih wilayah"></div>
+  </div>
+
+  <!-- KPI strip -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 rounded-2xl bg-panel border border-line overflow-hidden mb-5">
+    <div class="p-4 sm:p-5 border-b lg:border-b-0 border-r border-line"><div class="text-xs text-mut">Terangkut kemarin</div><div class="font-head font-extrabold text-2xl sm:text-3xl mt-1 num"><span id="k1">0</span><span class="text-sm font-semibold text-mut"> ton</span></div></div>
+    <div class="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-line"><div class="text-xs text-mut">Prediksi besok</div><div class="font-head font-extrabold text-2xl sm:text-3xl mt-1 num text-acc"><span id="k2">0</span><span class="text-sm font-semibold text-mut"> ton</span></div></div>
+    <div class="p-4 sm:p-5 border-r border-line"><div class="text-xs text-mut">Truk dibutuhkan besok</div><div class="font-head font-extrabold text-2xl sm:text-3xl mt-1 num"><span id="k3">0</span><span class="text-sm font-semibold text-mut"> unit</span></div></div>
+    <div class="p-4 sm:p-5"><div class="text-xs text-mut">Petugas dijadwalkan</div><div class="font-head font-extrabold text-2xl sm:text-3xl mt-1 num"><span id="k4">0</span><span class="text-sm font-semibold text-mut"> orang</span></div></div>
+  </div>
+
+  <div class="grid lg:grid-cols-3 gap-5">
+    <div class="lg:col-span-2 rounded-2xl bg-panel border border-line p-4 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <h2 class="font-head font-bold text-lg">Volume harian: 30 hari terakhir dan 7 hari ke depan</h2>
+        <div class="flex items-center gap-4 text-xs text-mut">
+          <span class="flex items-center gap-1.5"><i class="w-4 h-0.5 bg-grn inline-block"></i>Aktual</span>
+          <span class="flex items-center gap-1.5"><i class="w-4 h-0 border-t-2 border-dashed border-acc inline-block"></i>Prediksi</span>
+        </div>
+      </div>
+      <p class="text-sm text-mut mb-3">Dalam ton per hari. Area oranye adalah rentang kepercayaan prediksi.</p>
+      <div class="relative" id="chartBox">
+        <svg id="chart" viewBox="0 0 720 280" class="w-full h-auto touch-pan-y" role="img" aria-label="Grafik volume sampah aktual dan prediksi"></svg>
+        <div id="tip" class="pointer-events-none absolute hidden -translate-x-1/2 rounded-lg bg-ink text-bg text-xs px-3 py-2 shadow-lg whitespace-nowrap"></div>
+      </div>
+    </div>
+
+    <div class="rounded-2xl bg-panel border border-line p-4 sm:p-6">
+      <h2 class="font-head font-bold text-lg">Pola mingguan</h2>
+      <p class="text-sm text-mut mb-5">Rata-rata volume per hari dalam sepekan.</p>
+      <div class="flex items-end justify-between gap-2 h-44" id="week"></div>
+      <p class="text-sm mt-5 leading-relaxed" id="weekNote"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PREDIKSI ============ -->
+<section id="v-prediksi" class="view">
+  <div class="mb-6 max-w-2xl">
+    <h1 class="font-head font-extrabold text-3xl sm:text-4xl leading-[1.05] mb-2">Prediksi 7 hari per wilayah</h1>
+    <p class="text-mut">Dipakai untuk menentukan jumlah truk dan petugas tiap kota administrasi. Satu truk diasumsikan mengangkut 16 ton per hari, dengan 3 petugas per truk.</p>
+  </div>
+  <div class="rounded-2xl bg-panel border border-line overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm min-w-[720px]">
+        <thead class="text-left text-mut text-xs border-b border-line"><tr>
+          <th class="p-4 font-medium">Wilayah</th><th class="p-4 font-medium">Tren 7 hari</th><th class="p-4 font-medium text-right">Rata-rata (ton/hari)</th><th class="p-4 font-medium text-right">Perubahan</th><th class="p-4 font-medium text-right">Truk</th><th class="p-4 font-medium text-right">Petugas</th><th class="p-4 font-medium">Status</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="grid sm:grid-cols-3 gap-5 mt-5" id="recs"></div>
+</section>
+
+<!-- ============ RUTE ============ -->
+<section id="v-rute" class="view">
+  <div class="mb-6 max-w-2xl">
+    <h1 class="font-head font-extrabold text-3xl sm:text-4xl leading-[1.05] mb-2">Rute pengangkutan</h1>
+    <p class="text-mut">Urutan TPS yang dikunjungi, dari wilayah asal sampai TPST Bantargebang. Gambar peta bersifat skematik.</p>
+  </div>
+  <div class="flex flex-wrap gap-2 mb-5" id="chipsM" role="group" aria-label="Pilih wilayah"></div>
+  <div class="grid lg:grid-cols-5 gap-5">
+    <div class="lg:col-span-3 rounded-2xl bg-panel border border-line p-3 sm:p-5">
+      <svg id="map" viewBox="0 0 620 390" class="w-full h-auto" role="img" aria-label="Peta skematik rute pengangkutan"></svg>
+    </div>
+    <div class="lg:col-span-2 rounded-2xl bg-panel border border-line p-4 sm:p-6">
+      <div class="flex items-baseline justify-between mb-4"><h2 class="font-head font-bold text-lg" id="routeT"></h2><span class="text-xs text-mut num" id="routeS"></span></div>
+      <ol class="relative space-y-4" id="stops"></ol>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- Bottom nav mobile -->
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-panel/95 backdrop-blur border-t border-line grid grid-cols-3 gap-1 px-3 pt-2" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom,0px))" id="botNav"></nav>
+
+<script>
+const ICON={ringkasan:'<path d="M4 19V9m5 10V5m5 14v-7m5 7V8" />',prediksi:'<path d="M3 17l5-6 4 3 6-8m0 0h-4m4 0v4" />',rute:'<path d="M6 19a2 2 0 100-4 2 2 0 000 4zm12-10a2 2 0 100-4 2 2 0 000 4zM8 17h6a3 3 0 000-6h-4a3 3 0 010-6h6"/>'};
+const TABS=[['ringkasan','Ringkasan'],['prediksi','Prediksi'],['rute','Rute']];
+const ico=k=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+document.getElementById('sideNav').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="navb w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left">${ico(k)}${l}</button>`).join('');
+document.getElementById('botNav').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="navb flex flex-col items-center gap-0.5 py-2 rounded-xl text-[11px] font-medium">${ico(k)}${l}</button>`).join('');
+
+/* ---------- Data contoh ---------- */
+const WIL={Pusat:1050,Utara:1280,Barat:1520,Selatan:1490,Timur:1760};
+const KEYS=['Semua',...Object.keys(WIL)];
+const SEA=[.97,.99,1,1.01,1.03,1.04,.96]; // Sen..Min? index = getDay() (0=Min)
+const SEAS=[1.06,.96,.98,1,1.01,1.03,1.07];
+const DAYS=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+const LAST=new Date(2026,10,11); // data aktual terakhir: 11 Nov 2026
+const fr=x=>{x=Math.sin(x*12.9898)*43758.5453;return x-Math.floor(x)};
+function series(k){
+  const names=k==='Semua'?Object.keys(WIL):[k];
+  const out=[];
+  for(let i=0;i<37;i++){
+    const d=new Date(LAST);d.setDate(d.getDate()+i-29);
+    let v=0;
+    names.forEach((n,j)=>{const b=WIL[n];const noise=i<30?(fr(i*7+j*3)-.5)*.05:0;v+=b*SEAS[d.getDay()]*(1+.012*Math.sin(i/4+j)+i*.0007+noise)});
+    out.push({d,v,pred:i>=30});
+  }
+  return out;
+}
+const f0=n=>Math.round(n).toLocaleString('id-ID');
+const dFmt=(d,o)=>d.toLocaleDateString('id-ID',o||{day:'numeric',month:'short'});
+const trk=t=>Math.ceil(t/16);
+
+/* ---------- Tabs ---------- */
+function go(t){
+  if(!ICON[t])t='ringkasan';
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t));
+  document.querySelectorAll('.navb').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
+  scrollTo({top:0});
+  if(t==='ringkasan')drawR();
+  if(t==='prediksi')drawP();
+  if(t==='rute')drawM();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.navb');if(b)go(b.dataset.t)});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+
+/* ---------- Chips ---------- */
+let selR='Semua',selM='Pusat';
+function chips(el,sel,fn,list){
+  el.innerHTML=list.map(k=>`<button class="chip px-3.5 py-1.5 rounded-full text-sm font-medium ${k===sel?'on':''}" data-k="${k}">${k==='Semua'?'Semua wilayah':'Jakarta '+k}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('.chip');if(b)fn(b.dataset.k)};
+}
+
+/* ---------- Count up ---------- */
+function count(id,to){
+  const el=document.getElementById(id),t0=performance.now(),D=900;
+  (function s(t){const p=Math.min(1,(t-t0)/D),e=1-Math.pow(1-p,3);el.textContent=f0(to*e);if(p<1)requestAnimationFrame(s)})(t0);
+}
+
+/* ---------- Ringkasan ---------- */
+function drawR(){
+  chips(document.getElementById('chipsR'),selR,k=>{selR=k;drawR()},KEYS);
+  const S=series(selR),yest=S[29].v,tom=S[31].v,today=S[30].v;
+  const dt=(tom/today-1)*100;
+  const tm=new Date(LAST);tm.setDate(tm.getDate()+2);
+  document.getElementById('heroDate').textContent=dFmt(tm,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+(selR==='Semua'?'seluruh DKI Jakarta':'Jakarta '+selR);
+  document.getElementById('heroH').innerHTML=`Besok diperkirakan ${f0(tom)} ton sampah diangkut, ${dt>=0?'naik':'turun'} ${Math.abs(dt).toFixed(1).replace('.',',')}% dari hari ini.`;
+  count('k1',yest);count('k2',tom);count('k3',trk(tom));count('k4',trk(tom)*3);
+  document.getElementById('todayM').textContent=dFmt(new Date(LAST.getTime()+864e5),{day:'numeric',month:'short',year:'numeric'});
+  chart(S);week(S);
+}
+function chart(S){
+  const W=720,H=280,L=46,R=12,T=14,B=30;
+  const vals=S.map(s=>s.v);let mn=Math.min(...vals)*.94,mx=Math.max(...vals)*1.06;
+  const x=i=>L+i*(W-L-R)/36,y=v=>T+(1-(v-mn)/(mx-mn))*(H-T-B);
+  const hist=S.slice(0,30),pred=S.slice(29);
+  const path=(a,o)=>a.map((s,i)=>(i?'L':'M')+x(i+o).toFixed(1)+' '+y(s.v).toFixed(1)).join('');
+  const up=pred.map((s,i)=>[x(i+29),y(s.v*(1+.02*i/2+.015*(i>0)))]),lo=pred.map((s,i)=>[x(i+29),y(s.v*(1-.02*i/2-.015*(i>0)))]);
+  const band=up.map(p=>p.join(' ')).join('L')+'L'+lo.reverse().map(p=>p.join(' ')).join('L')+'Z';
+  let g='';
+  for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4,yy=y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${L-8}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--mut)">${f0(v)}</text>`}
+  [0,7,14,21,29,36].forEach(i=>{g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--mut)">${dFmt(S[i].d)}</text>`});
+  document.getElementById('chart').innerHTML=g+
+   `<line x1="${x(29.5)}" x2="${x(29.5)}" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="2 4"/><text x="${x(29.5)+6}" y="${T+10}" font-size="11" fill="var(--mut)">hari ini</text>`+
+   `<path class="fade-p" d="${band}" fill="var(--band)"/>`+
+   `<path class="line-h" pathLength="1" d="${path(hist,0)}" fill="none" stroke="var(--grn)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`+
+   `<path class="fade-p" d="${path(pred,29)}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>`+
+   `<circle id="dot" r="5" cx="-20" cy="-20" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/>`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('#chart .line-h,#chart .fade-p').forEach(e=>e.classList.add('go'))));
+  const svg=document.getElementById('chart'),tip=document.getElementById('tip'),dot=document.getElementById('dot');
+  const mv=ev=>{
+    const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;
+    const i=Math.max(0,Math.min(36,Math.round((px-L)/((W-L-R)/36))));const s=S[i];
+    dot.setAttribute('cx',x(i));dot.setAttribute('cy',y(s.v));
+    tip.innerHTML=`<div class="opacity-70">${DAYS[s.d.getDay()]}, ${dFmt(s.d)} · ${s.pred?'prediksi':'aktual'}</div><div class="font-semibold num">${f0(s.v)} ton</div>`;
+    tip.style.left=Math.max(60,Math.min(r.width-60,x(i)/W*r.width))+'px';tip.style.top=Math.max(0,y(s.v)/H*r.height-58)+'px';tip.classList.remove('hidden');
+  };
+  svg.onpointermove=mv;svg.onpointerdown=mv;svg.onpointerleave=()=>{tip.classList.add('hidden');dot.setAttribute('cx',-20)};
+}
+function week(S){
+  const sum=Array(7).fill(0),n=Array(7).fill(0);
+  S.slice(0,30).forEach(s=>{sum[s.d.getDay()]+=s.v;n[s.d.getDay()]++});
+  const avg=sum.map((s,i)=>s/n[i]),mx=Math.max(...avg),mn=Math.min(...avg),order=[1,2,3,4,5,6,0];
+  const el=document.getElementById('week');
+  el.innerHTML=order.map(i=>`<div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5"><span class="text-[10px] text-mut num">${f0(avg[i])}</span><div class="bar w-full rounded-t-lg" data-h="${(avg[i]-mn*.8)/(mx-mn*.8)*100}" style="background:${avg[i]===mx?'var(--acc)':'var(--grn)'};opacity:${avg[i]===mx?1:.55}"></div><span class="text-xs text-mut">${DAYS[i]}</span></div>`).join('');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.querySelectorAll('.bar').forEach(b=>b.style.height=b.dataset.h*.78+'%')));
+  const top=DAYS[avg.indexOf(mx)];
+  document.getElementById('weekNote').innerHTML=`Volume tertinggi terjadi pada hari <b>${top}</b>. Tambahkan truk cadangan pada hari itu.`;
+}
+
+/* ---------- Prediksi ---------- */
+function drawP(){
+  const rows=Object.keys(WIL).map(k=>{
+    const S=series(k),p=S.slice(31).map(s=>s.v),h=S.slice(0,30).map(s=>s.v);
+    const avg=p.reduce((a,b)=>a+b)/7,base=h.slice(-7).reduce((a,b)=>a+b)/7,ch=(avg/base-1)*100;
+    return {k,p,avg,ch,t:trk(avg)};
+  });
+  document.getElementById('tbody').innerHTML=rows.map((r,i)=>{
+    const mn=Math.min(...r.p),mx=Math.max(...r.p);
+    const pts=r.p.map((v,j)=>`${(j*100/6).toFixed(0)},${(26-(v-mn)/(mx-mn||1)*22).toFixed(1)}`).join(' ');
+    const st=r.ch>2.5?['Siaga','var(--acc)']:['Normal','var(--grn)'];
+    return `<tr class="row border-b border-line last:border-0" style="animation:in .5s ${i*70}ms both"><td class="p-4 font-semibold">Jakarta ${r.k}</td>
+    <td class="p-4"><svg width="100" height="30" viewBox="0 0 100 30"><polyline points="${pts}" fill="none" stroke="${st[1]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+    <td class="p-4 text-right num">${f0(r.avg)}</td><td class="p-4 text-right num" style="color:${r.ch>=0?'var(--acc)':'var(--grn)'}">${r.ch>=0?'+':''}${r.ch.toFixed(1).replace('.',',')}%</td>
+    <td class="p-4 text-right num">${r.t}</td><td class="p-4 text-right num">${r.t*3}</td>
+    <td class="p-4"><span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full" style="background:color-mix(in srgb,${st[1]} 15%,transparent);color:${st[1]}"><i class="w-1.5 h-1.5 rounded-full" style="background:${st[1]}"></i>${st[0]}</span></td></tr>`}).join('');
+  const tot=rows.reduce((a,r)=>a+r.t,0),hi=rows.reduce((a,b)=>a.ch>b.ch?a:b);
+  document.getElementById('recs').innerHTML=[
+   ['Total armada',`${f0(tot)} truk`,`dan ${f0(tot*3)} petugas perlu siap setiap hari pekan depan.`],
+   ['Perlu perhatian',`Jakarta ${hi.k}`,`kenaikan terbesar, ${hi.ch.toFixed(1).replace('.',',')}% dibanding pekan ini. Siapkan truk tambahan.`],
+   ['Akurasi model','MAPE 4,2%','dihitung dari 30 hari terakhir. Angka ini contoh untuk prototipe.']
+  ].map(([a,b,c])=>`<div class="rounded-2xl bg-panel border border-line p-5"><div class="text-xs text-mut mb-1">${a}</div><div class="font-head font-bold text-2xl mb-1">${b}</div><p class="text-sm text-mut leading-relaxed">${c}</p></div>`).join('');
+}
+
+/* ---------- Rute ---------- */
+const TPST=[560,345];
+const ZONES={Utara:[170,25,260,85],Barat:[30,125,175,140],Pusat:[222,125,150,140],Timur:[390,125,175,140],Selatan:[120,282,300,80]};
+const ROUTE={
+ Pusat:{s:[['Tanah Abang',[262,155]],['Senen',[330,168]],['Kemayoran',[345,215]],['Menteng',[270,240]]],via:[[420,300]]},
+ Utara:{s:[['Penjaringan',[225,55]],['Tanjung Priok',[320,85]],['Koja',[400,60]],['Cilincing',[470,100]]],via:[[540,200],[545,290]]},
+ Barat:{s:[['Cengkareng',[70,155]],['Kalideres',[120,215]],['Grogol',[165,170]],['Kebon Jeruk',[185,245]]],via:[[230,320],[430,325]]},
+ Selatan:{s:[['Jagakarsa',[155,310]],['Pasar Minggu',[240,335]],['Tebet',[320,305]],['Kebayoran Baru',[390,330]]],via:[[480,335]]},
+ Timur:{s:[['Pulogadung',[430,150]],['Cakung',[510,160]],['Duren Sawit',[500,225]],['Jatinegara',[430,235]]],via:[[520,290]]}
+};
+let raf;
+function drawM(){
+  chips(document.getElementById('chipsM'),selM,k=>{selM=k;drawM()},Object.keys(WIL));
+  const R=ROUTE[selM],pts=[...R.s.map(a=>a[1]),...R.via,TPST];
+  const d='M'+pts.map(p=>p.join(' ')).join('L');
+  let g='';
+  for(const [k,z] of Object.entries(ZONES))g+=`<rect class="zone ${k===selM?'on':''}" x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" rx="32"/><text x="${z[0]+z[2]/2}" y="${z[1]+z[3]-12}" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="600">${k}</text>`;
+  g+=`<path d="${d}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="flow"/><path id="rp" d="${d}" fill="none" stroke="none"/>`;
+  R.s.forEach((s,i)=>{g+=`<circle cx="${s[1][0]}" cy="${s[1][1]}" r="11" fill="var(--panel)" stroke="var(--acc)" stroke-width="2.5"/><text x="${s[1][0]}" y="${s[1][1]+4}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${i+1}</text>`});
+  g+=`<g transform="translate(${TPST[0]} ${TPST[1]})"><rect x="-22" y="-16" width="44" height="32" rx="9" fill="var(--grn)"/><path d="M-9 6l4-9 4 9m-7-3h6M4 6v-9h5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><text x="${TPST[0]}" y="${TPST[1]+32}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">TPST Bantargebang</text>`;
+  g+=`<g id="truck"><circle r="9" fill="var(--ink)"/><path d="M-5 2h6V-3h-4l-2 3zM1 -2h3l2 3v1H1z" fill="var(--bg)"/></g>`;
+  document.getElementById('map').innerHTML=g;
+  const p=document.getElementById('rp'),L=p.getTotalLength(),tr=document.getElementById('truck');
+  cancelAnimationFrame(raf);const t0=performance.now();
+  (function s(t){const q=((t-t0)/7000)%1,pt=p.getPointAtLength(q*L);tr.setAttribute('transform',`translate(${pt.x} ${pt.y})`);raf=requestAnimationFrame(s)})(t0);
+  const tot=series(selM)[31].v,per=tot/R.s.length;
+  document.getElementById('routeT').textContent='Jakarta '+selM;
+  document.getElementById('routeS').textContent=`${trk(tot)} truk · ${R.s.length} titik`;
+  document.getElementById('stops').innerHTML=R.s.map((s,i)=>`<li class="flex gap-3.5 items-start" style="animation:in .45s ${i*80}ms both"><span class="shrink-0 w-7 h-7 rounded-full border-2 border-acc grid place-items-center text-xs font-bold">${i+1}</span><div class="flex-1"><div class="font-semibold">TPS ${s[0]}</div><div class="text-sm text-mut num">Tiba sekitar ${String(6+i*2).padStart(2,'0')}.${i%2?'30':'00'} · perkiraan ${f0(per)} ton</div></div></li>`).join('')+`<li class="flex gap-3.5 items-start"><span class="shrink-0 w-7 h-7 rounded-full bg-grn text-white grid place-items-center text-xs">✓</span><div><div class="font-semibold">TPST Bantargebang</div><div class="text-sm text-mut">Bongkar muatan, lalu kembali ke pool</div></div></li>`;
+}
+
+go(location.hash.slice(1)||'ringkasan');
+</script>
+</body>
+</html>
