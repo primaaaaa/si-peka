@@ -75,14 +75,28 @@
                     </p>
 
                     <!-- Indikator Metrik Prediksi Titik -->
-                    <div class="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-surface border border-line text-xs mb-4">
-                        <div>
-                            <span class="text-mut text-[10px] block font-medium">Prediksi Sampah:</span>
-                            <span class="font-extrabold text-ink num text-sm">{{ $prediksiBesok }} ton</span>
+                    <div class="p-3.5 rounded-2xl bg-surface border border-line text-xs mb-4 space-y-2.5">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <span class="text-mut text-[10px] block font-medium">Prediksi Sampah:</span>
+                                <span class="font-extrabold text-ink num text-sm">{{ $prediksiBesok }} ton</span>
+                            </div>
+                            <div>
+                                <span class="text-mut text-[10px] block font-medium">Armada Truk:</span>
+                                <span class="font-extrabold text-ink num text-sm">{{ $kebutuhanTruk }} unit</span>
+                            </div>
                         </div>
+                        <!-- Beban Kapasitas Aliran -->
                         <div>
-                            <span class="text-mut text-[10px] block font-medium">Armada Truk:</span>
-                            <span class="font-extrabold text-ink num text-sm">{{ $kebutuhanTruk }} unit</span>
+                            <div class="flex justify-between items-center text-[10px] text-mut mb-1 font-semibold">
+                                <span>Beban Kapasitas Aliran</span>
+                                <span class="{{ $statusKedaruratan === 'siaga' ? 'text-acc font-bold' : ($statusKedaruratan === 'waspada' ? 'text-amber-500 font-bold' : 'text-emerald-600') }}">
+                                    {{ $statusKedaruratan === 'siaga' ? '88% (Tinggi)' : ($statusKedaruratan === 'waspada' ? '60% (Sedang)' : '32% (Lancar)') }}
+                                </span>
+                            </div>
+                            <div class="w-full bg-line/60 h-1.5 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500 {{ $statusKedaruratan === 'siaga' ? 'bg-acc w-[88%]' : ($statusKedaruratan === 'waspada' ? 'bg-amber-500 w-[60%]' : 'bg-emerald-500 w-[32%]') }}"></div>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -127,7 +127,7 @@
         <form id="formTambahLokasi" onsubmit="handleAdminTambahLokasi(event)" class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <x-input label="Nama Saluran / LPS" id="ml_nama" required placeholder="Contoh: Kali Krukut Segmen Sudirman"></x-input>
-                <x-input label="Wilayah Grup" id="ml_wilayah" type="select" required>
+                <x-input label="Wilayah Grup" id="ml_wilayah" type="select" required onchange="updateDefaultCoords(this.value)">
                     <option value="KOTA ADM. JAKARTA PUSAT">Jakarta Pusat</option>
                     <option value="KOTA ADM. JAKARTA UTARA">Jakarta Utara</option>
                     <option value="KOTA ADM. JAKARTA BARAT">Jakarta Barat</option>
@@ -136,8 +136,8 @@
                 </x-input>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <x-input label="Kecamatan" id="ml_kec" required placeholder="Kecamatan"></x-input>
-                <x-input label="Kelurahan" id="ml_kel" required placeholder="Kelurahan"></x-input>
+                <x-input label="Kecamatan" id="ml_kec" required placeholder="Contoh: Gambir"></x-input>
+                <x-input label="Kelurahan" id="ml_kel" required placeholder="Contoh: Cideng"></x-input>
                 <x-input label="Status Lahan" id="ml_status_lahan" type="select">
                     <option value="Pemda">Aset Pemda</option>
                     <option value="Swasta / Jalur Hijau">Swasta / Jalur Hijau</option>
@@ -151,11 +151,11 @@
                     <option value="Excavator Long Arm">Excavator Long Arm</option>
                     <option value="Ponton Ampibi">Ponton Ampibi</option>
                 </x-input>
-                <x-input label="Koordinator Lapangan" id="ml_koord" placeholder="Nama Koordinator"></x-input>
+                <x-input label="Koordinator Lapangan" id="ml_koord" placeholder="Contoh: Budi Santoso"></x-input>
             </div>
             <div class="grid grid-cols-2 gap-3">
-                <x-input label="Latitude" id="ml_lat" placeholder="-6.2088" value="-6.2088"></x-input>
-                <x-input label="Longitude" id="ml_lng" placeholder="106.8456" value="106.8456"></x-input>
+                <x-input label="Latitude" id="ml_lat" placeholder="-6.1854" value="-6.1854"></x-input>
+                <x-input label="Longitude" id="ml_lng" placeholder="106.8361" value="106.8361"></x-input>
             </div>
             <div class="flex justify-end gap-2 pt-3 border-t border-line">
                 <button type="button" onclick="closeModal('modalTambahLokasi')" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-mut hover:text-ink">
