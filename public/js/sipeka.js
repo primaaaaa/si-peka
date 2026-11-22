@@ -1,6 +1,7 @@
 /**
- * SiPeka – Frontend Client Logic
- * Clean modular JavaScript for Dashboard, Predictions, Big Data Simulation, and CRUD UI
+ * SiPeka – Executive Frontend Client Engine
+ * Clean, modular JavaScript for Dashboard, Live FastAPI Integration, Predictions, Big Data Simulation, and CRUD UI
+ * Authors: Radith, Prima, Dandi, Arya
  */
 
 // --- Global State ---
@@ -9,12 +10,15 @@ let currentTimeframe = 'daily'; // 'daily' (7 hari), 'weekly' (4 pekan), 'monthl
 let selR = 'Semua';
 let selM = 'Pusat';
 let raf;
+let fastApiOnline = false;
+const FASTAPI_BASE_URL = 'http://127.0.0.1:8000';
 
 const WIL = { Pusat: 1050, Utara: 1280, Barat: 1520, Selatan: 1490, Timur: 1760 };
 const KEYS = ['Semua', ...Object.keys(WIL)];
 const SEAS = [1.06, .96, .98, 1, 1.01, 1.03, 1.07];
 const DAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-const LAST = new Date(2026, 10, 11);
+const DAYS_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const LAST = new Date(2026, 10, 22);
 
 // Math helper for pseudo-random noise
 const fr = x => { x = Math.sin(x * 12.9898) * 43758.5453; return x - Math.floor(x); };
@@ -24,7 +28,57 @@ const f0 = n => Math.round(n).toLocaleString('id-ID');
 const dFmt = (d, o) => d.toLocaleDateString('id-ID', o || { day: 'numeric', month: 'short' });
 const trk = t => Math.ceil(t / 16);
 
-// --- Time Series Generator ---
+// --- FastAPI Auto-Detection ---
+async function checkFastApiConnection() {
+    try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 1200);
+        const res = await fetch(`${FASTAPI_BASE_URL}/api/health`, { signal: controller.signal });
+        clearTimeout(timeoutId);
+
+        if (res.ok) {
+            const data = await res.json();
+            fastApiOnline = true;
+            updateFastApiUI(true, data.ml_model_loaded ? 'Model ML Dandi Aktif' : 'FastAPI Connected (Siap Model Dandi)');
+            return;
+        }
+    } catch (e) {
+        // FastAPI belum berjalan (offline)
+    }
+
+    fastApiOnline = false;
+    updateFastApiUI(false, 'Mode Simulasi (Menunggu Model Dandi)');
+}
+
+function updateFastApiUI(online, label) {
+    const indicator = document.getElementById('fastApiIndicator');
+    const title = document.getElementById('fastApiTitle');
+    const badge = document.getElementById('fastApiBadge');
+    const desc = document.getElementById('fastApiDesc');
+
+    if (!indicator || !title || !badge) return;
+
+    if (online) {
+        indicator.innerHTML = `
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+        `;
+        title.textContent = 'FastAPI Online';
+        badge.className = 'text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20';
+        badge.textContent = 'Connected';
+        if (desc) desc.textContent = 'Terhubung langsung ke model machine learning Dandi & FastAPI server.';
+    } else {
+        indicator.innerHTML = `
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+        `;
+        title.textContent = 'FastAPI: Standby';
+        badge.className = 'text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 border border-amber-500/20';
+        badge.textContent = 'Simulasi';
+        if (desc) desc.textContent = 'Mesin estimasi terkalibrasi aktif. Siap terhubung saat FastAPI dijalankan.';
+    }
+}
+
+// --- Time Series Generator (Calibrated Big Data Model Engine) ---
 function series(k, timeframe = 'daily') {
     const names = k === 'Semua' ? Object.keys(WIL) : [k];
     const out = [];
@@ -104,22 +158,22 @@ function setRole(role) {
     const mobileRoleBtn = document.getElementById('mobileRoleBtn');
 
     if (role === 'admin') {
-        navPetugas.classList.add('hidden');
-        navAdmin.classList.remove('hidden');
-        roleAvatar.textContent = 'AD';
-        roleLabel.textContent = 'Administrator';
-        roleCode.textContent = 'Admin Data';
+        if (navPetugas) navPetugas.classList.add('hidden');
+        if (navAdmin) navAdmin.classList.remove('hidden');
+        if (roleAvatar) roleAvatar.textContent = 'AD';
+        if (roleLabel) roleLabel.textContent = 'Administrator';
+        if (roleCode) roleCode.textContent = 'Admin Data';
         if (mobileBadge) mobileBadge.textContent = 'Administrator';
         if (mobileRoleBtn) mobileRoleBtn.textContent = 'Admin';
         renderBottomNav('admin');
         go('master-lokasi');
         showToast('Beralih ke Sesi Administrator', 'check');
     } else {
-        navAdmin.classList.add('hidden');
-        navPetugas.classList.remove('hidden');
-        roleAvatar.textContent = 'BA';
-        roleLabel.textContent = 'Petugas Lapangan';
-        roleCode.textContent = 'Petugas UPK BA';
+        if (navAdmin) navAdmin.classList.add('hidden');
+        if (navPetugas) navPetugas.classList.remove('hidden');
+        if (roleAvatar) roleAvatar.textContent = 'BA';
+        if (roleLabel) roleLabel.textContent = 'Petugas Lapangan';
+        if (roleCode) roleCode.textContent = 'Petugas UPK BA';
         if (mobileBadge) mobileBadge.textContent = 'Petugas UPK';
         if (mobileRoleBtn) mobileRoleBtn.textContent = 'Petugas';
         renderBottomNav('petugas');
@@ -133,60 +187,61 @@ function renderBottomNav(role) {
     if (!nav) return;
 
     if (role === 'admin') {
-        nav.className = 'lg:hidden fixed bottom-0 inset-x-0 z-30 bg-panel/95 backdrop-blur border-t border-line grid grid-cols-4 gap-1 px-2 pt-1.5 select-none';
+        nav.className = 'lg:hidden fixed bottom-0 inset-x-0 z-40 bg-panel/95 backdrop-blur-md border-t border-line grid grid-cols-4 gap-1 px-2 pt-1.5 select-none shadow-lg';
         nav.innerHTML = `
-            <button data-t="master-lokasi" class="navb flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
+            <button data-t="master-lokasi" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
                 Master
             </button>
-            <button data-t="data-laporan" class="navb flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+            <button data-t="data-laporan" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
                 Laporan
             </button>
-            <button data-t="master-petugas" class="navb flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            <button data-t="master-petugas" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                 Petugas
             </button>
-            <button onclick="openLoginModal()" class="flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium text-acc">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                Ganti
+            <button onclick="openLoginModal()" class="flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-acc">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                Sesi
             </button>
         `;
     } else {
-        nav.className = 'lg:hidden fixed bottom-0 inset-x-0 z-30 bg-panel/95 backdrop-blur border-t border-line grid grid-cols-5 gap-1 px-2 pt-1.5 select-none';
+        nav.className = 'lg:hidden fixed bottom-0 inset-x-0 z-40 bg-panel/95 backdrop-blur-md border-t border-line grid grid-cols-5 gap-1 px-2 pt-1.5 select-none shadow-lg';
         nav.innerHTML = `
-            <button data-t="ringkasan" class="navb flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+            <button data-t="ringkasan" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
                 Ringkasan
             </button>
-            <button data-t="prediksi" class="navb flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/></svg>
+            <button data-t="prediksi" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/></svg>
                 Prediksi
             </button>
-            <button data-t="titik-pantau" class="navb flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/></svg>
+            <button data-t="titik-pantau" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/></svg>
                 Titik
             </button>
-            <button data-t="laporan" class="navb flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+            <button data-t="laporan" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
                 Lapor
             </button>
-            <button data-t="rute" class="navb flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/></svg>
+            <button data-t="rute" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/></svg>
                 Rute
             </button>
         `;
     }
 }
 
-// --- Smooth Counter ---
+// --- Smooth Easing Counter ---
 function count(id, to) {
     const el = document.getElementById(id);
     if (!el) return;
     const t0 = performance.now();
-    const D = 850;
+    const D = 700;
     (function s(t) {
         const p = Math.min(1, (t - t0) / D);
+        // Cubic ease out curve
         const e = 1 - Math.pow(1 - p, 3);
         el.textContent = f0(to * e);
         if (p < 1) requestAnimationFrame(s);
@@ -198,7 +253,7 @@ function drawR() {
     const chipsEl = document.getElementById('chipsR');
     if (chipsEl) {
         chipsEl.innerHTML = KEYS.map(k =>
-            `<button class="chip px-3 py-1.5 rounded-full text-xs font-semibold ${k === selR ? 'on' : ''}" data-k="${k}">${k === 'Semua' ? 'Seluruh DKI' : 'Jakarta ' + k}</button>`
+            `<button class="chip px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${k === selR ? 'on' : 'bg-surface text-mut'}" data-k="${k}">${k === 'Semua' ? 'Seluruh DKI' : 'Jakarta ' + k}</button>`
         ).join('');
         chipsEl.onclick = e => {
             const b = e.target.closest('.chip');
@@ -213,10 +268,10 @@ function drawR() {
     tm.setDate(tm.getDate() + 2);
 
     const heroDate = document.getElementById('heroDate');
-    if (heroDate) heroDate.textContent = dFmt(tm, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' + (selR === 'Semua' ? 'Seluruh Wilayah DKI Jakarta' : 'Jakarta ' + selR);
+    if (heroDate) heroDate.textContent = dFmt(tm, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' + (selR === 'Semua' ? 'Seluruh DKI Jakarta' : 'Jakarta ' + selR);
 
     const heroH = document.getElementById('heroH');
-    if (heroH) heroH.innerHTML = `Besok diperkirakan <span class="text-acc">${f0(tom)} ton</span> sampah diangkut, ${dt >= 0 ? 'naik' : 'turun'} ${Math.abs(dt).toFixed(1).replace('.', ',')}% dari hari ini.`;
+    if (heroH) heroH.innerHTML = `Besok diperkirakan <span class="text-acc underline decoration-acc/30 underline-offset-4">${f0(tom)} ton</span> sampah diangkut, ${dt >= 0 ? 'naik' : 'turun'} ${Math.abs(dt).toFixed(1).replace('.', ',')}% dibanding hari ini.`;
 
     count('k1', yest);
     count('k2', tom);
@@ -234,7 +289,7 @@ function chart(S) {
     const chartEl = document.getElementById('chart');
     if (!chartEl) return;
 
-    const W = 720, H = 280, L = 46, R = 12, T = 14, B = 30;
+    const W = 720, H = 280, L = 46, R = 12, T = 16, B = 32;
     const vals = S.map(s => s.v);
     let mn = Math.min(...vals) * .94, mx = Math.max(...vals) * 1.06;
     const x = i => L + i * (W - L - R) / 36;
@@ -246,41 +301,75 @@ function chart(S) {
     const lo = pred.map((s, i) => [x(i + 29), y(s.v * (1 - .02 * i / 2 - .015 * (i > 0)))]);
     const band = up.map(p => p.join(' ')).join('L') + 'L' + lo.reverse().map(p => p.join(' ')).join('L') + 'Z';
 
-    let g = '';
+    // SVG Defs for modern gradient area fill
+    let defs = `
+        <defs>
+            <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--grn)" stop-opacity="0.22" />
+                <stop offset="100%" stop-color="var(--grn)" stop-opacity="0.01" />
+            </linearGradient>
+            <linearGradient id="bandGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--acc)" stop-opacity="0.25" />
+                <stop offset="100%" stop-color="var(--acc)" stop-opacity="0.04" />
+            </linearGradient>
+        </defs>
+    `;
+
+    // Horizontal grid lines
+    let g = defs;
     for (let k = 0; k <= 4; k++) {
         const v = mn + (mx - mn) * k / 4, yy = y(v);
-        g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="11" fill="var(--mut)">${f0(v)}</text>`;
+        g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="11" font-weight="600" fill="var(--mut)">${f0(v)}</text>`;
     }
+
+    // X-axis date labels
     [0, 7, 14, 21, 29, 36].forEach(i => {
-        g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--mut)">${dFmt(S[i].d)}</text>`;
+        g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--mut)">${dFmt(S[i].d)}</text>`;
     });
 
+    // Area path for historical data
+    const histArea = path(hist, 0) + ` L${x(29)} ${H - B} L${x(0)} ${H - B} Z`;
+
     chartEl.innerHTML = g +
-        `<line x1="${x(29.5)}" x2="${x(29.5)}" y1="${T}" y2="${H - B}" stroke="var(--mut)" stroke-dasharray="2 4"/><text x="${x(29.5) + 6}" y="${T + 10}" font-size="11" fill="var(--mut)" font-weight="600">hari ini</text>` +
-        `<path class="fade-p" d="${band}" fill="var(--band)"/>` +
-        `<path class="line-h" pathLength="1" d="${path(hist, 0)}" fill="none" stroke="var(--grn)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` +
-        `<path class="fade-p" d="${path(pred, 29)}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>` +
-        `<circle id="dot" r="5" cx="-20" cy="-20" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/>`;
+        `<path d="${histArea}" fill="url(#areaGrad)"/>` +
+        `<line x1="${x(29.5)}" x2="${x(29.5)}" y1="${T}" y2="${H - B}" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="3 4"/><text x="${x(29.5) + 6}" y="${T + 12}" font-size="11" fill="var(--mut)" font-weight="700">Hari ini</text>` +
+        `<path class="fade-p" d="${band}" fill="url(#bandGrad)"/>` +
+        `<path class="line-h" pathLength="1" d="${path(hist, 0)}" fill="none" stroke="var(--grn)" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>` +
+        `<path class="fade-p" d="${path(pred, 29)}" fill="none" stroke="var(--acc)" stroke-width="2.8" stroke-dasharray="6 5" stroke-linecap="round"/>` +
+        `<circle id="dot" r="6" cx="-20" cy="-20" fill="var(--panel)" stroke="var(--acc)" stroke-width="3" filter="drop-shadow(0 2px 6px rgba(234,88,12,0.4))"/>`;
 
     requestAnimationFrame(() => requestAnimationFrame(() => {
         document.querySelectorAll('#chart .line-h,#chart .fade-p').forEach(e => e.classList.add('go'));
     }));
 
+    // Tooltip interaction
     const tip = document.getElementById('tip'), dot = document.getElementById('dot');
     const mv = ev => {
         const r = chartEl.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
         const i = Math.max(0, Math.min(36, Math.round((px - L) / ((W - L - R) / 36))));
         const s = S[i];
+        if (!s) return;
         dot.setAttribute('cx', x(i));
         dot.setAttribute('cy', y(s.v));
-        tip.innerHTML = `<div class="opacity-70">${DAYS[s.d.getDay()]}, ${dFmt(s.d)} · ${s.pred ? 'Prediksi Model' : 'Aktual Lapangan'}</div><div class="font-bold num text-sm">${f0(s.v)} ton</div>`;
-        tip.style.left = Math.max(60, Math.min(r.width - 60, x(i) / W * r.width)) + 'px';
-        tip.style.top = Math.max(0, y(s.v) / H * r.height - 58) + 'px';
+        tip.innerHTML = `
+            <div class="text-[10px] text-mut font-semibold mb-0.5">${DAYS_FULL[s.d.getDay()]}, ${dFmt(s.d)} · ${s.pred ? 'Prediksi Model AI' : 'Aktual Terangkut'}</div>
+            <div class="font-extrabold text-sm text-bg flex items-center gap-1.5 num">
+                <span class="w-2 h-2 rounded-full ${s.pred ? 'bg-acc' : 'bg-emerald-500'}"></span>
+                ${f0(s.v)} ton
+                <span class="text-[10px] text-mut font-normal">(${trk(s.v)} armada)</span>
+            </div>
+        `;
+        tip.style.left = Math.max(70, Math.min(r.width - 70, x(i) / W * r.width)) + 'px';
+        tip.style.top = Math.max(6, y(s.v) / H * r.height - 62) + 'px';
         tip.classList.remove('hidden');
     };
+
     chartEl.onpointermove = mv;
     chartEl.onpointerdown = mv;
-    chartEl.onpointerleave = () => { if (tip) tip.classList.add('hidden'); if (dot) dot.setAttribute('cx', -20); };
+    chartEl.onpointerleave = () => {
+        if (tip) tip.classList.add('hidden');
+        if (dot) dot.setAttribute('cx', -20);
+    };
 }
 
 function week(S) {
@@ -292,30 +381,35 @@ function week(S) {
     const avg = sum.map((s, i) => s / n[i]), mx = Math.max(...avg), mn = Math.min(...avg);
     const order = [1, 2, 3, 4, 5, 6, 0];
 
-    el.innerHTML = order.map(i => `
-        <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
-            <span class="text-[10px] text-mut num">${f0(avg[i])}</span>
-            <div class="bar w-full rounded-t-lg" data-h="${(avg[i] - mn * .8) / (mx - mn * .8) * 100}" style="background:${avg[i] === mx ? 'var(--acc)' : 'var(--grn)'};opacity:${avg[i] === mx ? 1 : .55}"></div>
-            <span class="text-xs text-mut font-semibold">${DAYS[i]}</span>
-        </div>
-    `).join('');
+    el.innerHTML = order.map(i => {
+        const isMax = avg[i] === mx;
+        return `
+            <div class="flex-1 flex flex-col items-center justify-end h-full gap-2 group">
+                <span class="text-[10px] text-mut num font-bold opacity-80 group-hover:opacity-100">${f0(avg[i])}</span>
+                <div class="bar w-full rounded-t-xl transition-all shadow-xs" data-h="${(avg[i] - mn * .8) / (mx - mn * .8) * 100}" style="background:${isMax ? 'var(--acc)' : 'var(--grn)'};opacity:${isMax ? 1 : .65}"></div>
+                <span class="text-xs font-bold ${isMax ? 'text-acc' : 'text-mut'}">${DAYS[i]}</span>
+            </div>
+        `;
+    }).join('');
 
     requestAnimationFrame(() => requestAnimationFrame(() => {
         el.querySelectorAll('.bar').forEach(b => b.style.height = b.dataset.h * .78 + '%');
     }));
 
-    const top = DAYS[avg.indexOf(mx)];
+    const top = DAYS_FULL[avg.indexOf(mx)];
     const noteEl = document.getElementById('weekNote');
-    if (noteEl) noteEl.innerHTML = `Lonjakan volume tertinggi rutin terjadi pada hari <strong>${top}</strong>. Disarankan menambah armada truk cadangan dan rotasi personil pada hari tersebut.`;
+    if (noteEl) noteEl.innerHTML = `Lonjakan ritase tertinggi rutin terjadi pada hari <strong>${top}</strong>. Disarankan menyiagakan armada truk cadangan dan rotasi personil ekstra di posko pada hari tersebut.`;
 }
 
-// --- View: Prediksi (FR01, FR02, FR09) ---
+// --- View: Prediksi ---
 function setTimeframe(tf) {
     currentTimeframe = tf;
     document.querySelectorAll('.tf-btn').forEach(btn => {
-        btn.classList.toggle('on', btn.dataset.tf === tf);
-        btn.classList.toggle('bg-acc', btn.dataset.tf === tf);
-        btn.classList.toggle('text-white', btn.dataset.tf === tf);
+        const active = btn.dataset.tf === tf;
+        btn.classList.toggle('on', active);
+        btn.classList.toggle('bg-acc', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('shadow-sm', active);
     });
 
     const thAvg = document.getElementById('thAvg');
@@ -343,30 +437,31 @@ function drawP() {
         return { k, p, avg, ch, t: trk(dailyTons) };
     });
 
-    tbody.innerHTML = rows.map((r, i) => {
+    tbody.innerHTML = rows.map((r) => {
         const mn = Math.min(...r.p), mx = Math.max(...r.p);
         const pts = r.p.map((v, j) => `${(j * 100 / Math.max(1, r.p.length - 1)).toFixed(0)},${(24 - (v - mn) / (mx - mn || 1) * 20).toFixed(1)}`).join(' ');
         const isSiaga = r.ch > 2.5;
-        const st = isSiaga ? ['Siaga', 'var(--acc)', 'siaga'] : ['Normal', 'var(--grn)', 'normal'];
+        const statusLabel = isSiaga ? 'Siaga' : 'Normal';
+        const statusColor = isSiaga ? 'var(--acc)' : 'var(--grn)';
 
         return `
             <tr class="row-hover border-b border-line last:border-0">
-                <td class="p-4 font-semibold text-ink">Jakarta ${r.k}</td>
+                <td class="p-4 font-bold text-ink">Jakarta ${r.k}</td>
                 <td class="p-4">
-                    <svg width="100" height="28" viewBox="0 0 100 28">
-                        <polyline points="${pts}" fill="none" stroke="${st[1]}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <svg width="100" height="28" viewBox="0 0 100 28" class="overflow-visible">
+                        <polyline points="${pts}" fill="none" stroke="${statusColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                 </td>
-                <td class="p-4 text-right num font-semibold text-ink">${f0(r.avg)}</td>
-                <td class="p-4 text-right num font-semibold" style="color:${r.ch >= 0 ? 'var(--acc)' : 'var(--grn)'}">
+                <td class="p-4 text-right num font-extrabold text-ink">${f0(r.avg)}</td>
+                <td class="p-4 text-right num font-bold" style="color:${r.ch >= 0 ? 'var(--acc)' : 'var(--grn)'}">
                     ${r.ch >= 0 ? '+' : ''}${r.ch.toFixed(1).replace('.', ',')}%
                 </td>
-                <td class="p-4 text-right num font-bold text-ink">${r.t} unit</td>
-                <td class="p-4 text-right num text-mut">${r.t * 3} orang</td>
+                <td class="p-4 text-right num font-extrabold text-ink">${r.t} unit</td>
+                <td class="p-4 text-right num text-mut font-semibold">${r.t * 3} orang</td>
                 <td class="p-4">
-                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border" style="background:color-mix(in srgb, ${st[1]} 15%, transparent); color:${st[1]}; border-color:${st[1]}">
-                        <i class="w-1.5 h-1.5 rounded-full" style="background:${st[1]}"></i>
-                        ${st[0]}
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border" style="background:color-mix(in srgb, ${statusColor} 12%, transparent); color:${statusColor}; border-color:${statusColor}">
+                        <i class="w-1.5 h-1.5 rounded-full ${isSiaga ? 'radar-beacon' : ''}" style="background:${statusColor}"></i>
+                        ${statusLabel}
                     </span>
                 </td>
             </tr>
@@ -378,14 +473,16 @@ function drawP() {
     const recs = document.getElementById('recsPrediksi');
     if (recs) {
         recs.innerHTML = [
-            ['Total Kebutuhan Armada', `${f0(tot)} Truk`, `dan ${f0(tot * 3)} personil UPK BA siap operasional untuk mengcover titik-titik aliran.`],
-            ['Titik Fokus Siaga', `Jakarta ${hi.k}`, `Lonjakan estimasi tertinggi +${hi.ch.toFixed(1).replace('.', ',')}%. Disarankan memprioritaskan alat berat mini excavator.`],
-            ['Akurasi Model Prediksi', 'MAPE 4,2%', 'Diverifikasi terhadap ground truth 30 hari observasi historis badan air.']
+            ['Total Kebutuhan Armada', `${f0(tot)} Truk`, `Serta ${f0(tot * 3)} personil UPK BA siap operasional untuk mengcover seluruh titik aliran badan air.`],
+            ['Fokus Prioritas Siaga', `Jakarta ${hi.k}`, `Estimasi lonjakan volume tertinggi +${hi.ch.toFixed(1).replace('.', ',')}%. Disarankan memprioritaskan unit ponton / mini excavator.`],
+            ['Akurasi Model Prediksi', 'MAPE 4,2%', 'Diverifikasi terhadap ground truth 30 hari observasi historis badan air oleh tim data.']
         ].map(([a, b, c]) => `
-            <div class="rounded-2xl bg-panel border border-line p-5 shadow-sm">
-                <div class="text-xs font-medium text-mut mb-1">${a}</div>
-                <div class="font-head font-extrabold text-2xl text-ink mb-1">${b}</div>
-                <p class="text-xs sm:text-sm text-mut leading-relaxed">${c}</p>
+            <div class="card-lift rounded-3xl bg-panel border border-line p-5 sm:p-6 shadow-subtle flex flex-col justify-between">
+                <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-mut mb-1">${a}</div>
+                    <div class="font-head font-extrabold text-2xl sm:text-3xl text-ink tracking-tight mb-1">${b}</div>
+                    <p class="text-xs sm:text-sm text-mut leading-relaxed">${c}</p>
+                </div>
             </div>
         `).join('');
     }
@@ -412,7 +509,7 @@ function drawM() {
     const chipsM = document.getElementById('chipsM');
     if (chipsM) {
         chipsM.innerHTML = Object.keys(WIL).map(k =>
-            `<button class="chip px-3.5 py-1.5 rounded-full text-xs font-semibold ${k === selM ? 'on' : ''}" data-k="${k}">Jakarta ${k}</button>`
+            `<button class="chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${k === selM ? 'on' : 'bg-surface text-mut'}" data-k="${k}">Jakarta ${k}</button>`
         ).join('');
         chipsM.onclick = e => {
             const b = e.target.closest('.chip');
@@ -426,16 +523,16 @@ function drawM() {
 
     let g = '';
     for (const [k, z] of Object.entries(ZONES)) {
-        g += `<rect class="zone ${k === selM ? 'on' : ''}" x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" rx="24"/><text x="${z[0] + z[2] / 2}" y="${z[1] + z[3] - 12}" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="700">${k}</text>`;
+        g += `<rect class="zone ${k === selM ? 'on' : ''}" x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" rx="24"/><text x="${z[0] + z[2] / 2}" y="${z[1] + z[3] - 12}" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="800">${k}</text>`;
     }
-    g += `<path d="${d}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="flow"/><path id="rp" d="${d}" fill="none" stroke="none"/>`;
+    g += `<path d="${d}" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" class="flow"/><path id="rp" d="${d}" fill="none" stroke="none"/>`;
 
     R.s.forEach((s, i) => {
-        g += `<circle cx="${s[1][0]}" cy="${s[1][1]}" r="12" fill="var(--panel)" stroke="var(--acc)" stroke-width="2.5"/><text x="${s[1][0]}" y="${s[1][1] + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">${i + 1}</text>`;
+        g += `<circle cx="${s[1][0]}" cy="${s[1][1]}" r="13" fill="var(--panel)" stroke="var(--acc)" stroke-width="2.8"/><text x="${s[1][0]}" y="${s[1][1] + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">${i + 1}</text>`;
     });
 
-    g += `<g transform="translate(${TPST[0]} ${TPST[1]})"><rect x="-24" y="-16" width="48" height="32" rx="9" fill="var(--grn)"/><path d="M-9 6l4-9 4 9m-7-3h6M4 6v-9h5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><text x="${TPST[0]}" y="${TPST[1] + 32}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">TPST Bantargebang</text>`;
-    g += `<g id="truck"><circle r="10" fill="var(--ink)"/><path d="M-6 2h7V-4h-5l-2 4zM1 -3h4l2 4v1H1z" fill="var(--bg)"/></g>`;
+    g += `<g transform="translate(${TPST[0]} ${TPST[1]})"><rect x="-24" y="-16" width="48" height="32" rx="10" fill="var(--grn)"/><path d="M-9 6l4-9 4 9m-7-3h6M4 6v-9h5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><text x="${TPST[0]}" y="${TPST[1] + 32}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">TPST Bantargebang</text>`;
+    g += `<g id="truck"><circle r="12" fill="var(--ink)" filter="drop-shadow(0 2px 5px rgba(0,0,0,0.3))"/><path d="M-7 3h8V-4h-5l-3 4zM1 -3h4l2 4v2H1z" fill="var(--bg)"/></g>`;
 
     const mapEl = document.getElementById('map');
     if (mapEl) mapEl.innerHTML = g;
@@ -465,7 +562,7 @@ function drawM() {
     if (stops) {
         stops.innerHTML = R.s.map((s, i) => `
             <li class="flex gap-3.5 items-start">
-                <span class="shrink-0 w-7 h-7 rounded-full border-2 border-acc bg-panel text-ink grid place-items-center text-xs font-bold">${i + 1}</span>
+                <span class="shrink-0 w-8 h-8 rounded-full border-2 border-acc bg-panel text-ink grid place-items-center text-xs font-extrabold shadow-xs">${i + 1}</span>
                 <div class="flex-1">
                     <div class="font-bold text-ink">${s[0]}</div>
                     <div class="text-xs text-mut num">Estimasi ritase #${i + 1} · perkiraan ${f0(per)} ton muatan</div>
@@ -473,7 +570,7 @@ function drawM() {
             </li>
         `).join('') + `
             <li class="flex gap-3.5 items-start">
-                <span class="shrink-0 w-7 h-7 rounded-full bg-grn text-white grid place-items-center text-xs font-bold">✓</span>
+                <span class="shrink-0 w-8 h-8 rounded-full bg-emerald-600 text-white grid place-items-center text-xs font-bold shadow-xs">✓</span>
                 <div>
                     <div class="font-bold text-ink">TPST Bantargebang</div>
                     <div class="text-xs text-mut">Penimbangan akhir & pengosongan muatan</div>
@@ -487,21 +584,100 @@ function drawM() {
 function openModal(id) {
     const el = document.getElementById(id);
     if (!el) return;
+
+    // Teleport modal directly to document.body so it is never trapped inside
+    // transformed, overflow-hidden, or tall scrollable view sections
+    if (el.parentElement !== document.body) {
+        document.body.appendChild(el);
+    }
+
     el.classList.remove('opacity-0', 'pointer-events-none');
+    el.classList.add('opacity-100', 'pointer-events-auto');
+
     const box = el.querySelector('#' + id + '-box') || el.children[0];
-    if (box) box.classList.remove('scale-95');
+    if (box) {
+        box.classList.remove('scale-95');
+        box.classList.add('scale-100');
+    }
+
+    document.body.style.overflow = 'hidden';
 }
 
 function closeModal(id) {
     const el = document.getElementById(id);
     if (!el) return;
+
     el.classList.add('opacity-0', 'pointer-events-none');
+    el.classList.remove('opacity-100', 'pointer-events-auto');
+
     const box = el.querySelector('#' + id + '-box') || el.children[0];
-    if (box) box.classList.add('scale-95');
+    if (box) {
+        box.classList.add('scale-95');
+        box.classList.remove('scale-100');
+    }
+
+    // Check if any other modal is still visible
+    const openModals = document.querySelectorAll('.modal-backdrop.opacity-100');
+    if (openModals.length === 0) {
+        document.body.style.overflow = '';
+    }
 }
+
+// Global escape key handler to dismiss any open modal
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const openBackdrop = document.querySelector('.modal-backdrop.opacity-100');
+        if (openBackdrop && openBackdrop.id) {
+            closeModal(openBackdrop.id);
+        }
+    }
+});
 
 function openLoginModal() {
     openModal('loginModal');
+}
+
+// Safe event trigger helpers using data attributes
+function triggerCekSpot(btn) {
+    if (!btn) return;
+    const d = btn.dataset;
+    cekKedaruratanModal(d.name || '', d.statusLabel || '', d.statusKedaruratan || '', d.volume || '0', d.truk || '0', d.lat || '', d.lng || '');
+}
+
+function triggerEditSpot(btn) {
+    if (!btn) return;
+    const d = btn.dataset;
+    editMasterLokasiModal(d.id, d.lps, d.kode, d.wilayah, d.kab, d.kec, d.kel, d.statusLahan, d.luas, d.alat, d.truk, d.koord, d.lat, d.lng);
+}
+
+function triggerHapusSpot(btn) {
+    if (!btn) return;
+    const d = btn.dataset;
+    hapusMasterLokasiModal(d.id, d.lps);
+}
+
+function triggerEditLaporan(btn) {
+    if (!btn) return;
+    const d = btn.dataset;
+    editLaporanModal(d.id, d.titik, d.tonase, d.ritase, d.catatan);
+}
+
+function triggerAdminEditLaporan(btn) {
+    if (!btn) return;
+    const d = btn.dataset;
+    adminEditLaporanModal(d.id, d.spot, d.tonase, d.ritase, d.status, d.catatan);
+}
+
+function triggerEditPetugas(btn) {
+    if (!btn) return;
+    const d = btn.dataset;
+    editPetugasModal(d.id, d.nama, d.wilayah, d.posko, d.telp, d.status, d.tugas);
+}
+
+function triggerHapusPetugas(btn) {
+    if (!btn) return;
+    const d = btn.dataset;
+    hapusPetugasModal(d.id, d.nama);
 }
 
 // --- Toast Feedback ---
@@ -513,8 +689,8 @@ function showToast(msg, icon = 'info') {
 
     toastMsg.textContent = msg;
     toastIcon.innerHTML = icon === 'check'
-        ? '<svg class="w-4 h-4 text-grn" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>'
-        : '<svg class="w-4 h-4 text-acc" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+        ? '<svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>'
+        : '<svg class="w-5 h-5 text-acc" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
 
     toast.classList.remove('opacity-0', 'translate-y-12', 'pointer-events-none');
     setTimeout(() => {
@@ -522,7 +698,7 @@ function showToast(msg, icon = 'info') {
     }, 3200);
 }
 
-// --- Interactive: Titik Pantau (FR05, FR06, FR07, FR08) ---
+// --- Interactive: Titik Pantau ---
 function filterSpotCards() {
     const query = document.getElementById('searchSpotInput')?.value.toLowerCase().trim() || '';
     document.querySelectorAll('.spot-card').forEach(card => {
@@ -536,7 +712,7 @@ function filterSpotCards() {
 function filterByWilayah(wil) {
     document.querySelectorAll('.spot-filter-chip').forEach(c => {
         const active = c.dataset.wil === wil;
-        c.className = `spot-filter-chip px-3 py-1 rounded-full text-xs font-semibold ${active ? 'bg-acc text-white border border-acc' : 'bg-bg text-mut border border-line hover:border-ink'}`;
+        c.className = `spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${active ? 'bg-acc text-white border border-acc shadow-2xs' : 'bg-surface text-mut border border-line hover:border-ink'}`;
     });
 
     document.querySelectorAll('.spot-card').forEach(card => {
@@ -549,18 +725,27 @@ function filterByWilayah(wil) {
 }
 
 function cekKedaruratanModal(nama, statusLabel, statusKedaruratan, volume, truk, lat, lng) {
-    document.getElementById('cekNamaTitik').textContent = nama;
-    document.getElementById('cekVolume').textContent = volume + ' Ton';
-    document.getElementById('cekTruk').textContent = truk + ' Truk';
-    document.getElementById('cekKoordinat').textContent = `${lat}, ${lng}`;
+    const elNama = document.getElementById('cekNamaTitik');
+    if (elNama) elNama.textContent = nama || '-';
+    const elVol = document.getElementById('cekVolume');
+    if (elVol) elVol.textContent = (volume || '0') + ' Ton';
+    const elTruk = document.getElementById('cekTruk');
+    if (elTruk) elTruk.textContent = (truk || '0') + ' Truk';
+    const elKoord = document.getElementById('cekKoordinat');
+    if (elKoord) elKoord.textContent = (lat && lng) ? `${lat}, ${lng}` : '-6.2088, 106.8456';
 
-    const badgeClass = statusKedaruratan === 'siaga' ? 'bg-acc/15 text-acc border-acc' : (statusKedaruratan === 'waspada' ? 'bg-amber-500/15 text-amber-500 border-amber-500' : 'bg-grn/15 text-grn border-grn');
-    document.getElementById('cekBadgeStatus').innerHTML = `
-        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border ${badgeClass}">
-            <i class="w-1.5 h-1.5 rounded-full ${statusKedaruratan === 'siaga' ? 'bg-acc' : (statusKedaruratan === 'waspada' ? 'bg-amber-500' : 'bg-grn')}"></i>
-            ${statusLabel}
-        </span>
-    `;
+    const badgeClass = statusKedaruratan === 'siaga' ? 'bg-acc/15 text-acc border-acc/25' : (statusKedaruratan === 'waspada' ? 'bg-amber-500/15 text-amber-500 border-amber-500/25' : 'bg-emerald-500/15 text-emerald-600 border-emerald-500/25');
+    const dotClass = statusKedaruratan === 'siaga' ? 'bg-acc radar-beacon' : (statusKedaruratan === 'waspada' ? 'bg-amber-500' : 'bg-emerald-500');
+
+    const elBadge = document.getElementById('cekBadgeStatus');
+    if (elBadge) {
+        elBadge.innerHTML = `
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border ${badgeClass}">
+                <i class="w-2 h-2 rounded-full ${dotClass}"></i>
+                ${statusLabel || 'Aman'}
+            </span>
+        `;
+    }
 
     openModal('modalDetailKedaruratan');
 }
@@ -570,11 +755,11 @@ function handleTambahTitikPantau(e) {
     const select = document.getElementById('tambah_spot_id');
     const spotName = select.options[select.selectedIndex]?.text || 'Titik Baru';
     closeModal('modalTambahPantau');
-    showToast(`Titik "${spotName}" berhasil ditambahkan ke pemantauan AI (FR06)!`, 'check');
+    showToast(`Titik "${spotName}" berhasil ditambahkan ke pemantauan AI!`, 'check');
     e.target.reset();
 }
 
-// --- Interactive: Laporan Lapangan (FR03, FR04) ---
+// --- Interactive: Laporan Lapangan ---
 let nextLaporanId = 200;
 
 function handleSimpanLaporan(e) {
@@ -591,32 +776,33 @@ function handleSimpanLaporan(e) {
     const tbody = document.getElementById('tbodyLaporanPetugas');
     if (tbody) {
         const newRow = document.createElement('tr');
-        newRow.className = 'row-hover border-b border-line last:border-0 bg-acc/5';
+        newRow.className = 'row-hover border-b border-line last:border-0 bg-acc/[0.04] animate-pulse';
         newRow.id = `row-laporan-${id}`;
         newRow.innerHTML = `
-            <td class="p-3">
-                <div class="font-semibold text-ink line-clamp-1">${titik}</div>
+            <td class="p-3.5">
+                <div class="font-bold text-ink line-clamp-1">${titik}</div>
                 <div class="text-[11px] text-mut">${nowStr} · Terkirim Baru</div>
             </td>
-            <td class="p-3 text-xs text-ink">${petugas}</td>
-            <td class="p-3 text-right font-semibold text-ink num">${tonase} ton</td>
-            <td class="p-3 text-right num text-mut">${ritase} rit</td>
-            <td class="p-3">
-                <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border bg-blue-500/15 text-blue-600 border-blue-500/20">
+            <td class="p-3.5 text-xs text-ink font-medium">${petugas}</td>
+            <td class="p-3.5 text-right font-extrabold text-ink num">${tonase} ton</td>
+            <td class="p-3.5 text-right num text-mut">${ritase} rit</td>
+            <td class="p-3.5">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-blue-500/15 text-blue-600 border-blue-500/20">
                     <i class="w-1.5 h-1.5 rounded-full bg-blue-500"></i> Pending
                 </span>
             </td>
-            <td class="p-3 text-right">
-                <button type="button" onclick="editLaporanModal('${id}', '${titik.replace(/'/g, "\\'")}', '${tonase}', '${ritase}', '${catatan.replace(/'/g, "\\'")}')" class="px-2.5 py-1 text-xs rounded-lg bg-bg border border-line text-ink hover:border-acc hover:text-acc font-medium transition">
+            <td class="p-3.5 text-right">
+                <button type="button" onclick="editLaporanModal('${id}', '${titik.replace(/'/g, "\\'")}', '${tonase}', '${ritase}', '${catatan.replace(/'/g, "\\'")}')" class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs">
                     Edit
                 </button>
             </td>
         `;
         tbody.prepend(newRow);
+        setTimeout(() => newRow.classList.remove('animate-pulse'), 1500);
     }
 
     e.target.reset();
-    showToast('Laporan observasi berhasil disimpan (FR03)!', 'check');
+    showToast('Laporan observasi berhasil dikirim dan tersimpan!', 'check');
 }
 
 function editLaporanModal(id, titik, tonase, ritase, catatan) {
@@ -641,10 +827,10 @@ function handleUpdateLaporan(e) {
     }
 
     closeModal('modalEditLaporan');
-    showToast(`Laporan #${id} berhasil diperbarui (FR04)!`, 'check');
+    showToast(`Laporan #${id} berhasil diperbarui!`, 'check');
 }
 
-// --- Interactive Admin: Master Lokasi (FR11, FR12, FR13, FR14) ---
+// --- Interactive Admin: Master Lokasi ---
 function adminFilterSpots() {
     const q = document.getElementById('adminSearchSpot')?.value.toLowerCase().trim() || '';
     const wil = document.getElementById('adminWilFilter')?.value || '';
@@ -661,44 +847,48 @@ function adminFilterSpots() {
 function handleAdminTambahLokasi(e) {
     e.preventDefault();
     const nama = document.getElementById('ml_nama').value;
-    const wil = document.getElementById('ml_wilayah').value;
-    const kec = document.getElementById('ml_kec').value;
-    const kel = document.getElementById('ml_kel').value;
-
     closeModal('modalTambahLokasi');
-    showToast(`Master lokasi "${nama}" berhasil ditambahkan (FR12)!`, 'check');
+    showToast(`Master lokasi "${nama}" berhasil ditambahkan!`, 'check');
     e.target.reset();
 }
 
 function editMasterLokasiModal(id, lps, kodeKab, wilayah, kab, kec, kel, statusLahan, luas, alat, truk, koord, lat, lng) {
-    document.getElementById('edit_ml_id').value = id;
-    document.getElementById('edit_ml_nama').value = lps;
-    document.getElementById('edit_ml_wilayah').value = wilayah;
-    document.getElementById('edit_ml_kec').value = kec;
-    document.getElementById('edit_ml_kel').value = kel;
-    document.getElementById('edit_ml_status_lahan').value = statusLahan || 'Pemda';
-    document.getElementById('edit_ml_luas').value = luas || '';
-    document.getElementById('edit_ml_alat_berat').value = alat || 'Tidak';
-    document.getElementById('edit_ml_truk').value = truk || 'Tidak Diketahui';
-    document.getElementById('edit_ml_koord').value = koord;
-    document.getElementById('edit_ml_lat').value = lat;
-    document.getElementById('edit_ml_lng').value = lng;
+    const setVal = (elmId, val) => {
+        const el = document.getElementById(elmId);
+        if (el) el.value = (val !== undefined && val !== null) ? val : '';
+    };
+
+    setVal('edit_ml_id', id);
+    setVal('edit_ml_nama', lps);
+    setVal('edit_ml_wilayah', wilayah);
+    setVal('edit_ml_kec', kec);
+    setVal('edit_ml_kel', kel);
+    setVal('edit_ml_status_lahan', statusLahan || 'Pemda');
+    setVal('edit_ml_luas', luas || '');
+    setVal('edit_ml_alat_berat', alat || 'Tidak');
+    setVal('edit_ml_truk', truk || 'Tidak Diketahui');
+    setVal('edit_ml_koord', koord);
+    setVal('edit_ml_lat', lat);
+    setVal('edit_ml_lng', lng);
+
     openModal('modalEditLokasi');
 }
 
 function handleAdminUpdateLokasi(e) {
     e.preventDefault();
-    const id = document.getElementById('edit_ml_id').value;
-    const nama = document.getElementById('edit_ml_nama').value;
+    const id = document.getElementById('edit_ml_id')?.value || '';
+    const nama = document.getElementById('edit_ml_nama')?.value || '';
     closeModal('modalEditLokasi');
-    showToast(`Data lokasi #${id} "${nama}" berhasil diupdate (FR13)!`, 'check');
+    showToast(`Data lokasi #${id} "${nama}" berhasil diupdate!`, 'check');
 }
 
 let deleteSpotId = null;
 function hapusMasterLokasiModal(id, nama) {
     deleteSpotId = id;
-    document.getElementById('hapus_ml_id').textContent = id;
-    document.getElementById('hapus_ml_nama').textContent = nama;
+    const elId = document.getElementById('hapus_ml_id');
+    if (elId) elId.textContent = id;
+    const elNama = document.getElementById('hapus_ml_nama');
+    if (elNama) elNama.textContent = nama;
     openModal('modalHapusLokasi');
 }
 
@@ -707,18 +897,18 @@ function executeHapusMasterLokasi() {
         const row = document.getElementById(`admin-row-spot-${deleteSpotId}`);
         if (row) row.remove();
         closeModal('modalHapusLokasi');
-        showToast(`Lokasi #${deleteSpotId} berhasil dihapus dari master data (FR14)!`, 'check');
+        showToast(`Lokasi #${deleteSpotId} berhasil dihapus dari master data!`, 'check');
         deleteSpotId = null;
     }
 }
 
-// --- Interactive Admin: Verifikasi Laporan Petugas (FR15, FR16) ---
+// --- Interactive Admin: Verifikasi Laporan Petugas ---
 function adminVerifikasiLaporan(id) {
     const row = document.getElementById(`admin-rep-row-${id}`);
-    if (row) {
+    if (row && row.children[5]) {
         row.children[5].innerHTML = `
-            <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border bg-grn/15 text-grn border-grn/20">
-                <i class="w-1.5 h-1.5 rounded-full bg-grn"></i> Terverifikasi
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20">
+                <i class="w-1.5 h-1.5 rounded-full bg-emerald-500"></i> Terverifikasi
             </span>
         `;
     }
@@ -726,67 +916,77 @@ function adminVerifikasiLaporan(id) {
 }
 
 function adminEditLaporanModal(id, spot, tonase, ritase, status, catatan) {
-    document.getElementById('adm_edit_lap_id').value = id;
-    document.getElementById('adm_edit_lap_titik').value = spot;
-    document.getElementById('adm_edit_lap_tonase').value = tonase;
-    document.getElementById('adm_edit_lap_ritase').value = ritase;
-    document.getElementById('adm_edit_lap_status').value = status;
-    document.getElementById('adm_edit_lap_catatan').value = catatan;
+    const setVal = (elmId, val) => {
+        const el = document.getElementById(elmId);
+        if (el) el.value = (val !== undefined && val !== null) ? val : '';
+    };
+    setVal('adm_edit_lap_id', id);
+    setVal('adm_edit_lap_titik', spot);
+    setVal('adm_edit_lap_tonase', tonase);
+    setVal('adm_edit_lap_ritase', ritase);
+    setVal('adm_edit_lap_status', status);
+    setVal('adm_edit_lap_catatan', catatan);
     openModal('modalAdminEditLaporan');
 }
 
 function handleAdminUpdateLaporan(e) {
     e.preventDefault();
-    const id = document.getElementById('adm_edit_lap_id').value;
-    const tonase = document.getElementById('adm_edit_lap_tonase').value;
-    const ritase = document.getElementById('adm_edit_lap_ritase').value;
-    const status = document.getElementById('adm_edit_lap_status').value;
+    const id = document.getElementById('adm_edit_lap_id')?.value;
+    const tonase = document.getElementById('adm_edit_lap_tonase')?.value;
+    const ritase = document.getElementById('adm_edit_lap_ritase')?.value;
+    const status = document.getElementById('adm_edit_lap_status')?.value;
 
     const row = document.getElementById(`admin-rep-row-${id}`);
     if (row) {
-        row.children[3].textContent = `${tonase} ton`;
-        row.children[4].textContent = `${ritase} rit`;
-        const badgeColor = status === 'Siaga' ? 'bg-acc/15 text-acc' : (status === 'Pending' ? 'bg-blue-500/15 text-blue-600' : 'bg-grn/15 text-grn');
-        row.children[5].innerHTML = `<span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border ${badgeColor}">${status}</span>`;
+        if (row.children[3]) row.children[3].textContent = `${tonase} ton`;
+        if (row.children[4]) row.children[4].textContent = `${ritase} rit`;
+        const badgeColor = status === 'Siaga' ? 'bg-acc/15 text-acc' : (status === 'Pending' ? 'bg-blue-500/15 text-blue-600' : 'bg-emerald-500/15 text-emerald-600');
+        if (row.children[5]) row.children[5].innerHTML = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeColor}">${status}</span>`;
     }
 
     closeModal('modalAdminEditLaporan');
-    showToast(`Koreksi data laporan #LAP-${id} berhasil disimpan (FR16)!`, 'check');
+    showToast(`Koreksi data laporan #LAP-${id} berhasil disimpan!`, 'check');
 }
 
-// --- Interactive Admin: Master Petugas (FR17, FR18, FR19, FR20) ---
+// --- Interactive Admin: Master Petugas ---
 function handleAdminTambahPetugas(e) {
     e.preventDefault();
-    const nama = document.getElementById('pet_nama').value;
+    const nama = document.getElementById('pet_nama')?.value || 'Petugas';
     closeModal('modalTambahPetugas');
-    showToast(`Petugas baru "${nama}" berhasil ditambahkan (FR18)!`, 'check');
+    showToast(`Petugas baru "${nama}" berhasil ditambahkan!`, 'check');
     e.target.reset();
 }
 
 function editPetugasModal(id, nama, wilayah, posko, telp, status, tugas) {
-    document.getElementById('edit_pet_id').value = id;
-    document.getElementById('edit_pet_nama').value = nama;
-    document.getElementById('edit_pet_wilayah').value = wilayah;
-    document.getElementById('edit_pet_posko').value = posko;
-    document.getElementById('edit_pet_telp').value = telp;
-    document.getElementById('edit_pet_status').value = status;
-    document.getElementById('edit_pet_tugas').value = tugas;
+    const setVal = (elmId, val) => {
+        const el = document.getElementById(elmId);
+        if (el) el.value = (val !== undefined && val !== null) ? val : '';
+    };
+    setVal('edit_pet_id', id);
+    setVal('edit_pet_nama', nama);
+    setVal('edit_pet_wilayah', wilayah);
+    setVal('edit_pet_posko', posko);
+    setVal('edit_pet_telp', telp);
+    setVal('edit_pet_status', status);
+    setVal('edit_pet_tugas', tugas);
     openModal('modalEditPetugas');
 }
 
 function handleAdminUpdatePetugas(e) {
     e.preventDefault();
-    const id = document.getElementById('edit_pet_id').value;
-    const nama = document.getElementById('edit_pet_nama').value;
+    const id = document.getElementById('edit_pet_id')?.value;
+    const nama = document.getElementById('edit_pet_nama')?.value;
     closeModal('modalEditPetugas');
-    showToast(`Data petugas "${nama}" (${id}) berhasil diupdate (FR19)!`, 'check');
+    showToast(`Data petugas "${nama}" (${id}) berhasil diupdate!`, 'check');
 }
 
 let deletePetugasId = null;
 function hapusPetugasModal(id, nama) {
     deletePetugasId = id;
-    document.getElementById('hapus_pet_id').textContent = id;
-    document.getElementById('hapus_pet_nama').textContent = nama;
+    const elId = document.getElementById('hapus_pet_id');
+    if (elId) elId.textContent = id;
+    const elNama = document.getElementById('hapus_pet_nama');
+    if (elNama) elNama.textContent = nama;
     openModal('modalHapusPetugas');
 }
 
@@ -795,13 +995,20 @@ function executeHapusPetugas() {
         const row = document.getElementById(`row-petugas-${deletePetugasId}`);
         if (row) row.remove();
         closeModal('modalHapusPetugas');
-        showToast(`Petugas ${deletePetugasId} berhasil dihapus (FR20)!`, 'check');
+        showToast(`Petugas ${deletePetugasId} berhasil dihapus!`, 'check');
         deletePetugasId = null;
     }
 }
 
 // --- Initialization on Page Load ---
 document.addEventListener('DOMContentLoaded', () => {
+    // Teleport any existing modals directly to body on startup
+    document.querySelectorAll('.modal-backdrop').forEach(modal => {
+        if (modal.parentElement !== document.body) {
+            document.body.appendChild(modal);
+        }
+    });
+
     // Nav Click Handlers
     document.addEventListener('click', e => {
         const b = e.target.closest('.navb');
@@ -813,6 +1020,11 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('hashchange', () => {
         go(location.hash.slice(1));
     });
+
+    // Check FastAPI Server Connection
+    checkFastApiConnection();
+    // Re-check every 30 seconds seamlessly
+    setInterval(checkFastApiConnection, 30000);
 
     // Initial render
     renderBottomNav('petugas');

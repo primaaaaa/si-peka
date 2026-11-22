@@ -1,39 +1,45 @@
-<!-- ============ VIEW: TITIK & KEDARURATAN (FR05, FR06, FR07, FR08) ============ -->
-<section id="v-titik-pantau" class="view">
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+<!-- ============ VIEW: TITIK & KEDARURATAN ============ -->
+<section id="v-titik-pantau" class="view space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div class="max-w-2xl">
-            <h1 class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl leading-tight text-ink mb-1.5">
-                Titik Pantau Sungai & Saluran PHB
+            <div class="flex items-center gap-2 mb-2">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-wide">
+                    Monitoring Aliran Sungai
+                </span>
+            </div>
+            <h1 class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl leading-tight text-ink tracking-tight">
+                Titik Pantau Saluran PHB & Kedaruratan
             </h1>
-            <p class="text-xs sm:text-sm text-mut">
+            <p class="text-xs sm:text-sm text-mut mt-1">
                 Pantau status kedaruratan volume tumpukan sampah pada saluran badan air di Jakarta. Total titik terdaftar: <span class="font-bold text-ink">{{ $totalSpots }} titik</span>.
             </p>
         </div>
-        <!-- Tombol Tambah Titik yang Ingin Diprediksi (FR06) -->
-        <x-button variant="primary" onclick="openModal('modalTambahPantau')">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+
+        <!-- Tombol Tambah Titik yang Ingin Diprediksi -->
+        <button type="button" onclick="openModal('modalTambahPantau')" class="px-4 py-2.5 rounded-2xl bg-acc hover:bg-acc/90 text-white font-bold text-xs sm:text-sm shadow-md shadow-acc/20 flex items-center gap-2 transition active:scale-95 shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
             Tambah Titik Pantau
-        </x-button>
+        </button>
     </div>
 
-    <!-- Filter & Pencarian Titik Lokasi (FR07) -->
-    <div class="p-4 rounded-2xl bg-panel border border-line mb-6 flex flex-col sm:flex-row gap-3 items-center justify-between">
+    <!-- Filter & Pencarian Titik Lokasi -->
+    <div class="p-4 rounded-3xl bg-panel border border-line shadow-subtle flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div class="relative w-full sm:w-80">
-            <svg class="absolute left-3.5 top-3 w-4 h-4 text-mut" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input type="text" id="searchSpotInput" oninput="filterSpotCards()" placeholder="Cari nama kali, sungai, atau LPS..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl bg-bg border border-line text-ink placeholder:text-mut focus:border-acc focus:ring-1 focus:ring-acc transition">
+            <svg class="absolute left-3.5 top-3.5 w-4 h-4 text-mut" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="searchSpotInput" oninput="filterSpotCards()" placeholder="Cari kali, saluran PHB, atau LPS..." class="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink placeholder:text-mut focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
         </div>
-        <div class="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-            <button type="button" onclick="filterByWilayah('SEMUA')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-acc text-white border border-acc" data-wil="SEMUA">Semua</button>
-            <button type="button" onclick="filterByWilayah('JAKARTA PUSAT')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-bg text-mut border border-line hover:border-ink" data-wil="JAKARTA PUSAT">Pusat</button>
-            <button type="button" onclick="filterByWilayah('JAKARTA UTARA')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-bg text-mut border border-line hover:border-ink" data-wil="JAKARTA UTARA">Utara</button>
-            <button type="button" onclick="filterByWilayah('JAKARTA BARAT')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-bg text-mut border border-line hover:border-ink" data-wil="JAKARTA BARAT">Barat</button>
-            <button type="button" onclick="filterByWilayah('JAKARTA SELATAN')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-bg text-mut border border-line hover:border-ink" data-wil="JAKARTA SELATAN">Selatan</button>
-            <button type="button" onclick="filterByWilayah('JAKARTA TIMUR')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-semibold bg-bg text-mut border border-line hover:border-ink" data-wil="JAKARTA TIMUR">Timur</button>
+        <div class="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 select-none">
+            <button type="button" onclick="filterByWilayah('SEMUA')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-acc text-white border border-acc shadow-2xs transition active:scale-95" data-wil="SEMUA">Semua</button>
+            <button type="button" onclick="filterByWilayah('JAKARTA PUSAT')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95" data-wil="JAKARTA PUSAT">Pusat</button>
+            <button type="button" onclick="filterByWilayah('JAKARTA UTARA')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95" data-wil="JAKARTA UTARA">Utara</button>
+            <button type="button" onclick="filterByWilayah('JAKARTA BARAT')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95" data-wil="JAKARTA BARAT">Barat</button>
+            <button type="button" onclick="filterByWilayah('JAKARTA SELATAN')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95" data-wil="JAKARTA SELATAN">Selatan</button>
+            <button type="button" onclick="filterByWilayah('JAKARTA TIMUR')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95" data-wil="JAKARTA TIMUR">Timur</button>
         </div>
     </div>
 
-    <!-- Grid Kartu Titik Lokasi dengan Status Kedaruratan (FR05, FR08) -->
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" id="spotCardsGrid">
+    <!-- Grid Kartu Titik Lokasi dengan Status Kedaruratan -->
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5" id="spotCardsGrid">
         @foreach($sampleSpots as $spot)
             @php
                 // Tentukan status kedaruratan berdasar ID untuk demonstrasi AI prediction
@@ -46,13 +52,13 @@
                 $prediksiBesok = round(12 + (($spot->id_spot * 17) % 35), 1);
                 $kebutuhanTruk = ceil($prediksiBesok / 16);
             @endphp
-            <div class="spot-card rounded-2xl bg-panel border border-line p-5 flex flex-col justify-between hover:border-ink/40 transition shadow-sm"
+            <div class="spot-card card-lift rounded-3xl bg-panel border border-line p-5 sm:p-6 flex flex-col justify-between shadow-subtle"
                  data-name="{{ strtolower($spot->lps) }}"
                  data-wil="{{ strtoupper($spot->wilayah_grup) }}"
                  data-kec="{{ strtolower($spot->kec ?? '') }}">
                 <div>
                     <div class="flex items-start justify-between gap-2 mb-3">
-                        <span class="text-[11px] font-bold text-mut px-2 py-0.5 rounded-md bg-bg border border-line">
+                        <span class="text-[11px] font-bold text-mut px-2.5 py-1 rounded-lg bg-surface border border-line font-mono">
                             #{{ $spot->id_spot }} · {{ $spot->kec ?? $spot->wilayah_grup }}
                         </span>
                         <x-badge :variant="$statusKedaruratan">
@@ -60,32 +66,41 @@
                         </x-badge>
                     </div>
 
-                    <h3 class="font-head font-bold text-base text-ink mb-1 line-clamp-1" title="{{ $spot->lps }}">
+                    <h3 class="font-head font-extrabold text-base text-ink mb-1 line-clamp-1 tracking-tight" title="{{ $spot->lps }}">
                         {{ $spot->lps }}
                     </h3>
                     <p class="text-xs text-mut mb-4 flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5 text-mut shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                        <span>{{ $spot->kel }}, {{ $spot->kab }}</span>
+                        <span class="truncate">{{ $spot->kel }}, {{ $spot->kab }}</span>
                     </p>
 
                     <!-- Indikator Metrik Prediksi Titik -->
-                    <div class="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-bg border border-line text-xs mb-4">
+                    <div class="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-surface border border-line text-xs mb-4">
                         <div>
-                            <span class="text-mut text-[10px] block">Prediksi Sampah:</span>
-                            <span class="font-bold text-ink num text-sm">{{ $prediksiBesok }} ton</span>
+                            <span class="text-mut text-[10px] block font-medium">Prediksi Sampah:</span>
+                            <span class="font-extrabold text-ink num text-sm">{{ $prediksiBesok }} ton</span>
                         </div>
                         <div>
-                            <span class="text-mut text-[10px] block">Armada Truk:</span>
-                            <span class="font-bold text-ink num text-sm">{{ $kebutuhanTruk }} unit</span>
+                            <span class="text-mut text-[10px] block font-medium">Armada Truk:</span>
+                            <span class="font-extrabold text-ink num text-sm">{{ $kebutuhanTruk }} unit</span>
                         </div>
                     </div>
                 </div>
 
-                <div class="pt-3 border-t border-line flex items-center justify-between text-xs">
+                <div class="pt-3.5 border-t border-line flex items-center justify-between text-xs">
                     <span class="text-mut truncate max-w-[170px]" title="{{ $spot->nama_koordinator ?? 'Tim UPK BA' }}">
-                        Koord: <strong class="text-ink">{{ $spot->nama_koordinator ?? 'Tim UPK BA' }}</strong>
+                        Koord: <strong class="text-ink font-semibold">{{ $spot->nama_koordinator ?? 'Tim UPK BA' }}</strong>
                     </span>
-                    <button type="button" onclick="cekKedaruratanModal('{{ addslashes($spot->lps) }}', '{{ $statusLabel }}', '{{ $statusKedaruratan }}', '{{ $prediksiBesok }}', '{{ $kebutuhanTruk }}', '{{ $spot->lat }}', '{{ $spot->lng }}')" class="font-semibold text-acc hover:underline flex items-center gap-1">
+                    <button type="button"
+                        onclick="triggerCekSpot(this)"
+                        data-name="{{ htmlspecialchars($spot->lps, ENT_QUOTES) }}"
+                        data-status-label="{{ htmlspecialchars($statusLabel, ENT_QUOTES) }}"
+                        data-status-kedaruratan="{{ htmlspecialchars($statusKedaruratan, ENT_QUOTES) }}"
+                        data-volume="{{ htmlspecialchars($prediksiBesok, ENT_QUOTES) }}"
+                        data-truk="{{ htmlspecialchars($kebutuhanTruk, ENT_QUOTES) }}"
+                        data-lat="{{ $spot->lat }}"
+                        data-lng="{{ $spot->lng }}"
+                        class="font-bold text-acc hover:underline flex items-center gap-1 transition active:scale-95">
                         Detail Cek &rarr;
                     </button>
                 </div>
@@ -93,56 +108,75 @@
         @endforeach
     </div>
 
-    <!-- Modal Tambah Titik Pantau (FR06) -->
+    <!-- Modal Tambah Titik Pantau -->
     <x-modal id="modalTambahPantau" title="Tambah Titik Lokasi untuk Diprediksi">
         <form id="formTambahTitikPantau" onsubmit="handleTambahTitikPantau(event)" class="space-y-4">
-            <x-input label="Pilih Lokasi Aliran Sungai / LPS" id="tambah_spot_id" type="select" required>
-                <option value="">-- Pilih dari database master titik --</option>
-                @foreach($sampleSpots as $spot)
-                    <option value="{{ $spot->id_spot }}">{{ $spot->lps }} ({{ $spot->kec ?? $spot->kab }})</option>
-                @endforeach
-            </x-input>
-            <x-input label="Rentang Waktu Prediksi Awal" id="tambah_rentang" type="select">
-                <option value="harian">Harian (7 Hari ke depan)</option>
-                <option value="mingguan">Mingguan (4 Pekan ke depan)</option>
-                <option value="bulanan">Bulanan (6 Bulan ke depan)</option>
-            </x-input>
-            <x-input label="Catatan Kondisi Lapangan Terkini" id="tambah_catatan" type="textarea" placeholder="Contoh: Terjadi penyumbatan sampah styrofoam di bawah jembatan..." rows="3"></x-input>
-            <div class="flex justify-end gap-2 pt-3">
-                <x-button variant="secondary" onclick="closeModal('modalTambahPantau')">Batal</x-button>
-                <x-button variant="primary" type="submit">Tambahkan ke Pantauan</x-button>
+            <div>
+                <label for="tambah_spot_id" class="block text-xs font-bold text-ink mb-1.5">Pilih Lokasi Aliran Sungai / LPS</label>
+                <select id="tambah_spot_id" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                    <option value="">-- Pilih dari database master titik --</option>
+                    @foreach($sampleSpots as $spot)
+                        <option value="{{ $spot->id_spot }}">{{ $spot->lps }} ({{ $spot->wilayah_grup }})</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="tambah_alasan" class="block text-xs font-bold text-ink mb-1.5">Alasan Prioritas Pemantauan</label>
+                <select id="tambah_alasan" class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                    <option value="Sering Terjadi Sedimentasi">Sering Terjadi Sedimentasi / Luapan</option>
+                    <option value="Jalur Vital Arteri Ibu Kota">Jalur Vital Arteri Ibu Kota</option>
+                    <option value="Permintaan Khusus UPK Badan Air">Permintaan Khusus Tim Operasional Lapangan</option>
+                </select>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-line">
+                <button type="button" onclick="closeModal('modalTambahPantau')" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-mut hover:text-ink">
+                    Batal
+                </button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-acc text-white font-bold text-xs shadow-sm shadow-acc/20 active:scale-95">
+                    Tambahkan Titik
+                </button>
             </div>
         </form>
     </x-modal>
 
-    <!-- Modal Cek Status Kedaruratan (FR08) -->
-    <x-modal id="modalDetailKedaruratan" title="Status Kedaruratan Titik">
+    <!-- Modal Cek Status Kedaruratan -->
+    <x-modal id="modalDetailKedaruratan" title="Informasi Kedaruratan & Rekomendasi Titik">
         <div class="space-y-4">
-            <div class="flex items-center justify-between pb-3 border-b border-line">
-                <div class="font-head font-bold text-base text-ink" id="cekNamaTitik">-</div>
+            <div class="p-4 rounded-2xl bg-surface border border-line flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] font-bold text-mut uppercase">Nama Lokasi Aliran</span>
+                    <h4 class="font-head font-extrabold text-base text-ink" id="cekNamaTitik">-</h4>
+                </div>
                 <div id="cekBadgeStatus"></div>
             </div>
-            <div class="grid grid-cols-2 gap-3 text-xs">
-                <div class="p-3 rounded-xl bg-bg border border-line">
-                    <span class="text-mut block">Estimasi Volume Sampah:</span>
-                    <span class="font-head font-extrabold text-xl text-ink num mt-1" id="cekVolume">-</span>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="p-3.5 rounded-2xl bg-surface border border-line">
+                    <span class="text-mut text-[10px] block font-medium">Prediksi Tumpukan:</span>
+                    <span class="font-head font-extrabold text-xl text-ink num" id="cekVolume">0 Ton</span>
                 </div>
-                <div class="p-3 rounded-xl bg-bg border border-line">
-                    <span class="text-mut block">Kebutuhan Truk Angkut:</span>
-                    <span class="font-head font-extrabold text-xl text-acc num mt-1" id="cekTruk">-</span>
+                <div class="p-3.5 rounded-2xl bg-surface border border-line">
+                    <span class="text-mut text-[10px] block font-medium">Kebutuhan Armada:</span>
+                    <span class="font-head font-extrabold text-xl text-ink num" id="cekTruk">0 Truk</span>
                 </div>
             </div>
-            <div class="p-3 rounded-xl bg-bg border border-line text-xs">
-                <div class="text-mut mb-1">Koordinat GPS Titik:</div>
-                <div class="font-mono text-ink" id="cekKoordinat">-</div>
+
+            <div class="p-3.5 rounded-2xl bg-surface border border-line text-xs">
+                <span class="text-mut text-[10px] block font-medium mb-1">Koordinat GPS Saluran Air:</span>
+                <span class="font-mono text-ink font-bold" id="cekKoordinat">-6.2088, 106.8456</span>
             </div>
-            <div class="p-3.5 rounded-xl bg-panel border border-line text-xs text-mut leading-relaxed">
-                <strong class="text-ink">Rekomendasi Tindakan Cepat:</strong><br>
-                Jika status <span class="text-acc font-semibold">Siaga</span>, jadwalkan alat berat excavator mini dan sediakan minimal 2 ritase pengangkutan menuju pool sebelum air kiriman hulu tiba.
+
+            <div class="p-3.5 rounded-2xl bg-acc/10 border border-acc/20 text-xs text-ink/90 leading-relaxed">
+                <strong>Rekomendasi Operasional:</strong> Armada pengangkut dijadwalkan tiba pada shift pagi (07:30 - 11:00 WIB) untuk menghindari penumpukan di pintu air.
+            </div>
+
+            <div class="flex justify-end pt-3 border-t border-line">
+                <button type="button" onclick="closeModal('modalDetailKedaruratan')" class="px-4 py-2 rounded-xl bg-ink text-bg font-bold text-xs">
+                    Tutup
+                </button>
             </div>
         </div>
-        <x-slot:footer>
-            <x-button variant="secondary" onclick="closeModal('modalDetailKedaruratan')">Tutup</x-button>
-        </x-slot:footer>
     </x-modal>
 </section>

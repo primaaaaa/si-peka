@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Spot;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 
 class DashboardController extends Controller
 {
@@ -12,23 +13,154 @@ class DashboardController extends Controller
      */
     public function index()
     {
-        // Ambil data spot untuk keperluan titik pantau & master lokasi
-        $totalSpots = Spot::count();
-        $sampleSpots = Spot::query()
-            ->orderBy('id_spot')
-            ->take(50)
-            ->get();
+        $totalSpots = 0;
+        $sampleSpots = collect();
+
+        // 1. Coba ambil dari Database Eloquent
+        try {
+            $totalSpots = Spot::count();
+            if ($totalSpots > 0) {
+                $sampleSpots = Spot::query()
+                    ->orderBy('id_spot')
+                    ->take(50)
+                    ->get();
+            }
+        } catch (\Throwable $e) {
+            // Database offline / belum dimigrasi
+        }
+
+        // 2. Jika database kosong atau koneksi belum aktif, gunakan fallback dari dataset JSON asli
+        if ($sampleSpots->isEmpty()) {
+            $jsonPath = database_path('seeders/data/dataset_titik_phb-v3.json');
+            if (File::exists($jsonPath)) {
+                $raw = json_decode(File::get($jsonPath), true);
+                if (is_array($raw)) {
+                    $totalSpots = count($raw);
+                    $sampleSpots = collect(array_slice($raw, 0, 50))->map(function ($item) {
+                        return (object) [
+                            'id_spot'          => $item['id'] ?? null,
+                            'kode_kab'         => $item['kode_kab'] ?? 0,
+                            'wilayah_grup'     => $item['wilayah_grup'] ?? 'Jakarta Pusat',
+                            'lps'              => $item['lps'] ?? 'Saluran Air',
+                            'kab'              => $item['kab'] ?? 'Jakarta',
+                            'kec'              => $item['kec'] ?? '',
+                            'kel'              => $item['kel'] ?? '',
+                            'status_lahan'     => $item['status_lahan'] ?? 'Pemda',
+                            'luas_lahan'       => $item['luas_lahan'] ?? 0,
+                            'alat_berat'       => $item['alat_berat'] ?? 'Tidak',
+                            'truk'             => $item['truk'] ?? 'Truk Konveksi',
+                            'nama_koordinator' => $item['nama_koordinator'] ?? 'UPK Badan Air',
+                            'lat'              => $item['lat'] ?? -6.2088,
+                            'lng'              => $item['lng'] ?? 106.8456,
+                            'kat'              => $item['kat'] ?? 'Saluran PHB',
+                        ];
+                    });
+                }
+            }
+        }
+
+        // 3. Fallback darurat jika file JSON juga tidak terbaca
+        if ($sampleSpots->isEmpty()) {
+            $totalSpots = 5;
+            $sampleSpots = collect([
+                (object) [
+                    'id_spot' => 1,
+                    'kode_kab' => 3171,
+                    'wilayah_grup' => 'Jakarta Pusat',
+                    'lps' => 'Sungai Utan Kayu Jl Pengayoman',
+                    'kab' => 'Jakarta Pusat',
+                    'kec' => 'Cempaka Putih',
+                    'kel' => 'Rawasari',
+                    'status_lahan' => 'Pemda',
+                    'luas_lahan' => 450,
+                    'alat_berat' => 'Excavator Mini',
+                    'truk' => 'Truk Tipper 16 Ton',
+                    'nama_koordinator' => 'Budi Santoso',
+                    'lat' => -6.1854,
+                    'lng' => 106.8682,
+                    'kat' => 'Saluran PHB',
+                ],
+                (object) [
+                    'id_spot' => 2,
+                    'kode_kab' => 3174,
+                    'wilayah_grup' => 'Jakarta Selatan',
+                    'lps' => 'Kali Grogol (Patal Senayan)',
+                    'kab' => 'Jakarta Selatan',
+                    'kec' => 'Kebayoran Lama',
+                    'kel' => 'Grogol Utara',
+                    'status_lahan' => 'Pemda',
+                    'luas_lahan' => 600,
+                    'alat_berat' => 'Excavator Long Arm',
+                    'truk' => 'Truk Tipper 16 Ton',
+                    'nama_koordinator' => 'Ahmad Fauzi',
+                    'lat' => -6.2215,
+                    'lng' => 106.7978,
+                    'kat' => 'Sungai',
+                ],
+                (object) [
+                    'id_spot' => 3,
+                    'kode_kab' => 3171,
+                    'wilayah_grup' => 'Jakarta Pusat',
+                    'lps' => 'Waduk Melati',
+                    'kab' => 'Jakarta Pusat',
+                    'kec' => 'Tanah Abang',
+                    'kel' => 'Kebon Melati',
+                    'status_lahan' => 'Pemda',
+                    'luas_lahan' => 1200,
+                    'alat_berat' => 'Ponton Ampibi',
+                    'truk' => 'Truk Tipper 16 Ton',
+                    'nama_koordinator' => 'Dedi Irawan',
+                    'lat' => -6.1989,
+                    'lng' => 106.8201,
+                    'kat' => 'Waduk',
+                ],
+                (object) [
+                    'id_spot' => 4,
+                    'kode_kab' => 3172,
+                    'wilayah_grup' => 'Jakarta Utara',
+                    'lps' => 'Saluran PHB Boulevard Barat',
+                    'kab' => 'Jakarta Utara',
+                    'kec' => 'Kelapa Gading',
+                    'kel' => 'Kelapa Gading Barat',
+                    'status_lahan' => 'Pemda',
+                    'luas_lahan' => 500,
+                    'alat_berat' => 'Tidak',
+                    'truk' => 'Truk Konveksi',
+                    'nama_koordinator' => 'Siti Rohani',
+                    'lat' => -6.1552,
+                    'lng' => 106.8920,
+                    'kat' => 'Saluran PHB',
+                ],
+                (object) [
+                    'id_spot' => 5,
+                    'kode_kab' => 3175,
+                    'wilayah_grup' => 'Jakarta Timur',
+                    'lps' => 'Kali Cipinang (Posko Duren Sawit)',
+                    'kab' => 'Jakarta Timur',
+                    'kec' => 'Duren Sawit',
+                    'kel' => 'Pondok Bambu',
+                    'status_lahan' => 'Pemda',
+                    'luas_lahan' => 800,
+                    'alat_berat' => 'Excavator Spider',
+                    'truk' => 'Truk Tipper 16 Ton',
+                    'nama_koordinator' => 'Hendra Pratama',
+                    'lat' => -6.2341,
+                    'lng' => 106.9012,
+                    'kat' => 'Sungai',
+                ],
+            ]);
+        }
 
         // Wilayah ringkasan
         $wilayahList = [
-            'Pusat'   => ['label' => 'Jakarta Pusat',   'base' => 1050, 'color' => '#E8590C'],
-            'Utara'   => ['label' => 'Jakarta Utara',   'base' => 1280, 'color' => '#1F6F54'],
-            'Barat'   => ['label' => 'Jakarta Barat',   'base' => 1520, 'color' => '#3B82F6'],
-            'Selatan' => ['label' => 'Jakarta Selatan', 'base' => 1490, 'color' => '#8B5CF6'],
-            'Timur'   => ['label' => 'Jakarta Timur',   'base' => 1760, 'color' => '#EC4899'],
+            'Pusat'   => ['label' => 'Jakarta Pusat',   'base' => 1050, 'color' => '#EA580C'],
+            'Utara'   => ['label' => 'Jakarta Utara',   'base' => 1280, 'color' => '#059669'],
+            'Barat'   => ['label' => 'Jakarta Barat',   'base' => 1520, 'color' => '#2563EB'],
+            'Selatan' => ['label' => 'Jakarta Selatan', 'base' => 1490, 'color' => '#7C3AED'],
+            'Timur'   => ['label' => 'Jakarta Timur',   'base' => 1760, 'color' => '#DB2777'],
         ];
 
-        // Contoh mock data laporan awal petugas (FR03, FR04, FR15, FR16)
+        // Mock data laporan awal petugas (FR03, FR04, FR15, FR16)
         $sampleReports = [
             [
                 'id' => 101,
@@ -38,7 +170,7 @@ class DashboardController extends Controller
                 'volume_ton' => 18.5,
                 'ritase' => 2,
                 'status' => 'Terverifikasi',
-                'waktu' => '22 Nov 2026 08:30',
+                'waktu' => '23 Nov 2026 08:30',
                 'catatan' => 'Banyak sampah plastik dan ranting kayu setelah hujan malam.',
             ],
             [
@@ -49,7 +181,7 @@ class DashboardController extends Controller
                 'volume_ton' => 24.0,
                 'ritase' => 3,
                 'status' => 'Pending',
-                'waktu' => '22 Nov 2026 10:15',
+                'waktu' => '23 Nov 2026 10:15',
                 'catatan' => 'Membutuhkan alat berat tambahan karena sedimentasi tebal.',
             ],
             [
@@ -60,7 +192,7 @@ class DashboardController extends Controller
                 'volume_ton' => 14.2,
                 'ritase' => 1,
                 'status' => 'Terverifikasi',
-                'waktu' => '22 Nov 2026 13:45',
+                'waktu' => '23 Nov 2026 11:45',
                 'catatan' => 'Kondisi air surut, pembersihan rutin berjalan lancar.',
             ],
             [
@@ -71,12 +203,12 @@ class DashboardController extends Controller
                 'volume_ton' => 29.8,
                 'ritase' => 3,
                 'status' => 'Siaga',
-                'waktu' => '22 Nov 2026 15:20',
+                'waktu' => '23 Nov 2026 13:20',
                 'catatan' => 'Potensi meluap jika ada kiriman air dari hulu.',
             ],
         ];
 
-        // Contoh mock data master petugas UPK BA (FR17, FR18, FR19, FR20)
+        // Mock data master petugas UPK BA (FR17, FR18, FR19, FR20)
         $samplePetugas = [
             [
                 'id' => 'P-001',

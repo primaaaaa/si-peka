@@ -1,42 +1,47 @@
-<!-- ============ VIEW: PREDIKSI SAMPAH (FR01, FR02, FR09) ============ -->
-<section id="v-prediksi" class="view">
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+<!-- ============ VIEW: PREDIKSI SAMPAH ============ -->
+<section id="v-prediksi" class="view space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div class="max-w-2xl">
-            <h1 class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl leading-tight text-ink mb-1.5">
-                Prediksi Volume Sampah & Kebutuhan Logistik
+            <div class="flex items-center gap-2 mb-2">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-acc/10 text-acc border border-acc/20 uppercase tracking-wide">
+                    Prediksi & Kapasitas Logistik
+                </span>
+            </div>
+            <h1 class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl leading-tight text-ink tracking-tight">
+                Prediksi Volume Sampah & Alokasi Armada
             </h1>
-            <p class="text-xs sm:text-sm text-mut">
-                Estimasi hasil model Big Data untuk menentukan kebutuhan armada truk dan personil UPK Badan Air. Asumsi 1 truk = 16 ton/hari, 3 petugas/truk.
+            <p class="text-xs sm:text-sm text-mut mt-1">
+                Estimasi hasil model Big Data untuk menentukan kebutuhan armada truk dan personil UPK Badan Air. Asumsi dasar 1 unit truk = 16 ton/hari, 3 personil/truk.
             </p>
         </div>
 
-        <!-- Filter Rentang Waktu (FR02, FR09) -->
-        <div class="inline-flex p-1 rounded-xl bg-panel border border-line select-none self-start md:self-auto" role="group" aria-label="Pilih Rentang Waktu">
-            <button type="button" onclick="setTimeframe('daily')" class="tf-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition on" data-tf="daily">
+        <!-- Filter Rentang Waktu -->
+        <div class="inline-flex p-1 rounded-2xl bg-panel border border-line select-none self-start md:self-auto shadow-2xs" role="group" aria-label="Pilih Rentang Waktu">
+            <button type="button" onclick="setTimeframe('daily')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition on active:scale-95" data-tf="daily">
                 Harian (7 Hari)
             </button>
-            <button type="button" onclick="setTimeframe('weekly')" class="tf-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition" data-tf="weekly">
+            <button type="button" onclick="setTimeframe('weekly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition active:scale-95" data-tf="weekly">
                 Mingguan (4 Pekan)
             </button>
-            <button type="button" onclick="setTimeframe('monthly')" class="tf-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition" data-tf="monthly">
+            <button type="button" onclick="setTimeframe('monthly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition active:scale-95" data-tf="monthly">
                 Bulanan (6 Bulan)
             </button>
         </div>
     </div>
 
     <!-- Tabel Prediksi per Wilayah Kota Administrasi -->
-    <div class="rounded-2xl bg-panel border border-line overflow-hidden shadow-sm mb-6">
+    <div class="rounded-3xl bg-panel border border-line overflow-hidden shadow-subtle">
         <div class="overflow-x-auto">
-            <table class="w-full text-sm min-w-[720px]">
-                <thead class="text-left text-mut text-xs border-b border-line bg-bg/50">
+            <table class="w-full text-sm min-w-[760px]">
+                <thead class="text-left text-mut text-xs border-b border-line bg-surface/50">
                     <tr>
-                        <th class="p-4 font-semibold">Wilayah Kota</th>
-                        <th class="p-4 font-semibold">Tren Prediksi</th>
-                        <th class="p-4 font-semibold text-right" id="thAvg">Rata-rata (ton/hari)</th>
-                        <th class="p-4 font-semibold text-right">Perubahan</th>
-                        <th class="p-4 font-semibold text-right">Kebutuhan Truk</th>
-                        <th class="p-4 font-semibold text-right">Petugas UPK</th>
-                        <th class="p-4 font-semibold">Status Kedaruratan</th>
+                        <th class="p-4 font-bold">Wilayah Kota</th>
+                        <th class="p-4 font-bold">Tren Prediksi</th>
+                        <th class="p-4 font-bold text-right" id="thAvg">Rata-rata (ton/hari)</th>
+                        <th class="p-4 font-bold text-right">Perubahan</th>
+                        <th class="p-4 font-bold text-right">Kebutuhan Truk</th>
+                        <th class="p-4 font-bold text-right">Petugas UPK</th>
+                        <th class="p-4 font-bold">Status Kedaruratan</th>
                     </tr>
                 </thead>
                 <tbody id="tbodyPrediksi">

@@ -5,23 +5,23 @@
 
 @php
 $classes = match($variant) {
-    'siaga' => 'bg-[color-mix(in_srgb,var(--acc)_15%,transparent)] text-acc border-acc/20',
-    'waspada' => 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/20',
-    'normal', 'terverifikasi', 'aktif' => 'bg-[color-mix(in_srgb,var(--grn)_15%,transparent)] text-grn border-grn/20',
-    'info', 'pending' => 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/20',
+    'siaga' => 'bg-acc/12 text-acc border-acc/25 shadow-xs',
+    'waspada' => 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25',
+    'normal', 'terverifikasi', 'aktif' => 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25',
+    'info', 'pending' => 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/25',
     default => 'bg-mut/10 text-mut border-line',
 };
 
 $dotColor = match($variant) {
-    'siaga' => 'bg-acc',
+    'siaga' => 'bg-acc radar-beacon',
     'waspada' => 'bg-amber-500',
-    'normal', 'terverifikasi', 'aktif' => 'bg-grn',
+    'normal', 'terverifikasi', 'aktif' => 'bg-emerald-600 dark:bg-emerald-400',
     'info', 'pending' => 'bg-blue-500',
     default => 'bg-mut',
 };
 @endphp
 
-<span {{ $attributes->merge(['class' => 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border ' . $classes]) }}>
+<span {{ $attributes->merge(['class' => 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ' . $classes]) }}>
     @if($dot)
         <i class="w-1.5 h-1.5 rounded-full {{ $dotColor }}" aria-hidden="true"></i>
     @endif
