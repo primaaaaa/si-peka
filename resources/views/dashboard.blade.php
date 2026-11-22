@@ -1,0 +1,17 @@
+<x-layouts.app title="SiPeka – Sistem Prediksi Volume Sampah Badan Air DKI Jakarta">
+    <!-- ==================== VIEW MODULAR: PETUGAS UPK BA ==================== -->
+    @include('petugas.ringkasan')
+    @include('petugas.prediksi')
+    @include('petugas.titik-pantau')
+    @include('petugas.laporan')
+    @include('petugas.rute')
+
+    <!-- ==================== VIEW MODULAR: ADMINISTRATOR ==================== -->
+    @include('admin.master-lokasi')
+    @include('admin.data-laporan')
+    @include('admin.master-petugas')
+
+    @push('scripts')
+        <script src="{{ asset('js/sipeka.js') }}"></script>
+    @endpush
+</x-layouts.app>
