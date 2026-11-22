@@ -753,13 +753,87 @@ function cekKedaruratanModal(nama, statusLabel, statusKedaruratan, volume, truk,
 function handleTambahTitikPantau(e) {
     e.preventDefault();
     const select = document.getElementById('tambah_spot_id');
-    const spotName = select.options[select.selectedIndex]?.text || 'Titik Baru';
+    const selectedOpt = select.options[select.selectedIndex];
+    if (!selectedOpt || !selectedOpt.value) return;
+
+    const id = selectedOpt.value;
+    const spotName = selectedOpt.dataset.lps || selectedOpt.text;
+    const wil = selectedOpt.dataset.wil || 'DKI JAKARTA';
+    const kec = selectedOpt.dataset.kec || wil;
+    const koord = selectedOpt.dataset.koord || 'Tim UPK BA';
+    const lat = selectedOpt.dataset.lat || '-6.2088';
+    const lng = selectedOpt.dataset.lng || '106.8456';
+    const volume = (15 + Math.floor(Math.random() * 25)).toFixed(1);
+    const truk = Math.ceil(volume / 16);
+
+    const grid = document.getElementById('spotCardsGrid');
+    if (grid) {
+        const newCard = document.createElement('div');
+        newCard.className = 'spot-card card-lift rounded-3xl bg-panel border-2 border-acc/40 p-5 sm:p-6 flex flex-col justify-between shadow-elevated animate-card-spawn';
+        newCard.dataset.name = spotName.toLowerCase();
+        newCard.dataset.wil = wil.toUpperCase();
+        newCard.dataset.kec = kec.toLowerCase();
+        newCard.innerHTML = `
+            <div>
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <span class="text-[11px] font-bold text-acc px-2.5 py-1 rounded-lg bg-acc/10 border border-acc/20 font-mono">
+                        #${id} · Baru Dipantau
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20">
+                        <i class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></i> Normal
+                    </span>
+                </div>
+                <h3 class="font-head font-extrabold text-base text-ink mb-1 line-clamp-1 tracking-tight" title="${spotName}">
+                    ${spotName}
+                </h3>
+                <p class="text-xs text-mut flex items-center gap-1 mb-4">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                    ${kec}, ${wil}
+                </p>
+                <div class="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-surface border border-line mb-4">
+                    <div>
+                        <span class="text-mut text-[10px] block font-medium">Prediksi Sampah:</span>
+                        <span class="font-extrabold text-ink num text-sm">${volume} ton</span>
+                    </div>
+                    <div>
+                        <span class="text-mut text-[10px] block font-medium">Armada Truk:</span>
+                        <span class="font-extrabold text-ink num text-sm">${truk} unit</span>
+                    </div>
+                </div>
+            </div>
+            <div class="pt-3.5 border-t border-line flex items-center justify-between text-xs">
+                <span class="text-mut truncate max-w-[170px]" title="${koord}">
+                    Koord: <strong class="text-ink font-semibold">${koord}</strong>
+                </span>
+                <button type="button"
+                    onclick="triggerCekSpot(this)"
+                    data-name="${spotName.replace(/"/g, '&quot;')}"
+                    data-status-label="Normal"
+                    data-status-kedaruratan="normal"
+                    data-volume="${volume}"
+                    data-truk="${truk}"
+                    data-lat="${lat}"
+                    data-lng="${lng}"
+                    class="font-bold text-acc hover:underline flex items-center gap-1 transition active:scale-95">
+                    Detail Cek &rarr;
+                </button>
+            </div>
+        `;
+        grid.prepend(newCard);
+
+        const countEl = document.getElementById('totalSpotsCount');
+        if (countEl) {
+            const cur = parseInt(countEl.textContent) || 974;
+            countEl.textContent = (cur + 1) + ' titik';
+        }
+    }
+
     closeModal('modalTambahPantau');
     showToast(`Titik "${spotName}" berhasil ditambahkan ke pemantauan AI!`, 'check');
     e.target.reset();
 }
 
-// --- Interactive: Laporan Lapangan ---
+// --- Interactive: Laporan Lapangan Petugas (FR03 & FR04) ---
 let nextLaporanId = 200;
 
 function handleSimpanLaporan(e) {
@@ -768,7 +842,7 @@ function handleSimpanLaporan(e) {
     const tonase = document.getElementById('lap_tonase').value;
     const ritase = document.getElementById('lap_ritase').value;
     const petugas = document.getElementById('lap_petugas').value;
-    const catatan = document.getElementById('lap_catatan').value;
+    const catatan = document.getElementById('lap_catatan')?.value || 'Observasi rutin badan air';
 
     const id = ++nextLaporanId;
     const nowStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -776,7 +850,7 @@ function handleSimpanLaporan(e) {
     const tbody = document.getElementById('tbodyLaporanPetugas');
     if (tbody) {
         const newRow = document.createElement('tr');
-        newRow.className = 'row-hover border-b border-line last:border-0 bg-acc/[0.04] animate-pulse';
+        newRow.className = 'row-hover border-b border-line last:border-0 bg-acc/[0.08] transition-all animate-card-spawn';
         newRow.id = `row-laporan-${id}`;
         newRow.innerHTML = `
             <td class="p-3.5">
@@ -788,17 +862,24 @@ function handleSimpanLaporan(e) {
             <td class="p-3.5 text-right num text-mut">${ritase} rit</td>
             <td class="p-3.5">
                 <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-blue-500/15 text-blue-600 border-blue-500/20">
-                    <i class="w-1.5 h-1.5 rounded-full bg-blue-500"></i> Pending
+                    <i class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></i> Pending
                 </span>
             </td>
             <td class="p-3.5 text-right">
-                <button type="button" onclick="editLaporanModal('${id}', '${titik.replace(/'/g, "\\'")}', '${tonase}', '${ritase}', '${catatan.replace(/'/g, "\\'")}')" class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs">
+                <button type="button"
+                    onclick="triggerEditLaporan(this)"
+                    data-id="${id}"
+                    data-titik="${titik.replace(/"/g, '&quot;')}"
+                    data-tonase="${tonase}"
+                    data-ritase="${ritase}"
+                    data-catatan="${catatan.replace(/"/g, '&quot;')}"
+                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs">
                     Edit
                 </button>
             </td>
         `;
         tbody.prepend(newRow);
-        setTimeout(() => newRow.classList.remove('animate-pulse'), 1500);
+        setTimeout(() => newRow.classList.remove('bg-acc/[0.08]'), 2000);
     }
 
     e.target.reset();
@@ -806,11 +887,15 @@ function handleSimpanLaporan(e) {
 }
 
 function editLaporanModal(id, titik, tonase, ritase, catatan) {
-    document.getElementById('edit_lap_id').value = id;
-    document.getElementById('edit_lap_titik').value = titik;
-    document.getElementById('edit_lap_tonase').value = tonase;
-    document.getElementById('edit_lap_ritase').value = ritase;
-    document.getElementById('edit_lap_catatan').value = catatan;
+    const setVal = (elmId, val) => {
+        const el = document.getElementById(elmId);
+        if (el) el.value = (val !== undefined && val !== null) ? val : '';
+    };
+    setVal('edit_lap_id', id);
+    setVal('edit_lap_titik', titik);
+    setVal('edit_lap_tonase', tonase);
+    setVal('edit_lap_ritase', ritase);
+    setVal('edit_lap_catatan', catatan);
     openModal('modalEditLaporan');
 }
 
@@ -819,18 +904,32 @@ function handleUpdateLaporan(e) {
     const id = document.getElementById('edit_lap_id').value;
     const tonase = document.getElementById('edit_lap_tonase').value;
     const ritase = document.getElementById('edit_lap_ritase').value;
+    const catatan = document.getElementById('edit_lap_catatan')?.value || '';
 
     const row = document.getElementById(`row-laporan-${id}`);
     if (row) {
-        row.children[2].textContent = `${tonase} ton`;
-        row.children[3].textContent = `${ritase} rit`;
+        if (row.children[2]) row.children[2].textContent = `${tonase} ton`;
+        if (row.children[3]) row.children[3].textContent = `${ritase} rit`;
+
+        // Update dataset on button
+        const btn = row.querySelector('button[onclick*="triggerEditLaporan"]');
+        if (btn) {
+            btn.dataset.tonase = tonase;
+            btn.dataset.ritase = ritase;
+            btn.dataset.catatan = catatan;
+        }
+
+        row.classList.add('bg-acc/15', 'transition-all');
+        setTimeout(() => row.classList.remove('bg-acc/15'), 1800);
     }
 
     closeModal('modalEditLaporan');
     showToast(`Laporan #${id} berhasil diperbarui!`, 'check');
 }
 
-// --- Interactive Admin: Master Lokasi ---
+// --- Interactive Admin: Master Lokasi (FR11, FR12, FR13, FR14) ---
+let nextAdminSpotId = 1000;
+
 function adminFilterSpots() {
     const q = document.getElementById('adminSearchSpot')?.value.toLowerCase().trim() || '';
     const wil = document.getElementById('adminWilFilter')?.value || '';
@@ -846,7 +945,86 @@ function adminFilterSpots() {
 
 function handleAdminTambahLokasi(e) {
     e.preventDefault();
-    const nama = document.getElementById('ml_nama').value;
+    const nama = document.getElementById('ml_nama')?.value || 'Titik Baru';
+    const wil = document.getElementById('ml_wilayah')?.value || 'KOTA ADM. JAKARTA PUSAT';
+    const kec = document.getElementById('ml_kec')?.value || '-';
+    const kel = document.getElementById('ml_kel')?.value || '-';
+    const statusLahan = document.getElementById('ml_status_lahan')?.value || 'Pemda';
+    const luas = document.getElementById('ml_luas')?.value || '350';
+    const alat = document.getElementById('ml_alat_berat')?.value || 'Tidak';
+    const koord = document.getElementById('ml_koord')?.value || 'Tim Patroli BA';
+    const lat = document.getElementById('ml_lat')?.value || '-6.2088';
+    const lng = document.getElementById('ml_lng')?.value || '106.8456';
+
+    const id = ++nextAdminSpotId;
+    const tbody = document.getElementById('tbodyAdminSpots');
+    if (tbody) {
+        const tr = document.createElement('tr');
+        tr.className = 'admin-spot-row row-hover border-b border-line last:border-0 bg-acc/[0.08] transition-all animate-card-spawn';
+        tr.id = `admin-row-spot-${id}`;
+        tr.dataset.name = `${nama.toLowerCase()} ${kel.toLowerCase()} ${koord.toLowerCase()}`;
+        tr.dataset.wil = wil.toUpperCase();
+        tr.innerHTML = `
+            <td class="p-4 font-mono text-xs text-acc font-bold">#${id}</td>
+            <td class="p-4 font-bold text-ink">
+                <div>${nama}</div>
+                <div class="text-[11px] text-mut font-mono font-normal">${lat}, ${lng}</div>
+            </td>
+            <td class="p-4 text-xs">
+                <div class="text-ink font-bold">${wil}</div>
+                <div class="text-mut">${kec}, ${kel}</div>
+            </td>
+            <td class="p-4">
+                <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-surface text-ink border-line">
+                    ${statusLahan}
+                </span>
+            </td>
+            <td class="p-4 text-right num text-ink font-bold">${luas}</td>
+            <td class="p-4 text-xs">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-md ${alat !== 'Tidak' ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20' : 'bg-surface text-mut'}">
+                    ${alat}
+                </span>
+            </td>
+            <td class="p-4 text-xs text-ink font-semibold">${koord}</td>
+            <td class="p-4 text-right whitespace-nowrap">
+                <button type="button"
+                    onclick="triggerEditSpot(this)"
+                    data-id="${id}"
+                    data-lps="${nama.replace(/"/g, '&quot;')}"
+                    data-kode="JKT"
+                    data-wilayah="${wil.replace(/"/g, '&quot;')}"
+                    data-kab="${wil.replace(/"/g, '&quot;')}"
+                    data-kec="${kec.replace(/"/g, '&quot;')}"
+                    data-kel="${kel.replace(/"/g, '&quot;')}"
+                    data-status-lahan="${statusLahan}"
+                    data-luas="${luas}"
+                    data-alat="${alat}"
+                    data-truk="Armada Dinas"
+                    data-koord="${koord.replace(/"/g, '&quot;')}"
+                    data-lat="${lat}"
+                    data-lng="${lng}"
+                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs mr-1.5">
+                    Edit
+                </button>
+                <button type="button"
+                    onclick="triggerHapusSpot(this)"
+                    data-id="${id}"
+                    data-lps="${nama.replace(/"/g, '&quot;')}"
+                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
+                    Hapus
+                </button>
+            </td>
+        `;
+        tbody.prepend(tr);
+        setTimeout(() => tr.classList.remove('bg-acc/[0.08]'), 2000);
+
+        const totalEl = document.getElementById('adminTotalSpots');
+        if (totalEl) {
+            const c = parseInt(totalEl.textContent) || 974;
+            totalEl.textContent = (c + 1) + ' titik';
+        }
+    }
+
     closeModal('modalTambahLokasi');
     showToast(`Master lokasi "${nama}" berhasil ditambahkan!`, 'check');
     e.target.reset();
@@ -876,8 +1054,45 @@ function editMasterLokasiModal(id, lps, kodeKab, wilayah, kab, kec, kel, statusL
 
 function handleAdminUpdateLokasi(e) {
     e.preventDefault();
-    const id = document.getElementById('edit_ml_id')?.value || '';
-    const nama = document.getElementById('edit_ml_nama')?.value || '';
+    const id = document.getElementById('edit_ml_id')?.value;
+    const nama = document.getElementById('edit_ml_nama')?.value;
+    const wil = document.getElementById('edit_ml_wilayah')?.value;
+    const kec = document.getElementById('edit_ml_kec')?.value;
+    const kel = document.getElementById('edit_ml_kel')?.value;
+    const statusLahan = document.getElementById('edit_ml_status_lahan')?.value;
+    const luas = document.getElementById('edit_ml_luas')?.value;
+    const alat = document.getElementById('edit_ml_alat_berat')?.value;
+    const koord = document.getElementById('edit_ml_koord')?.value;
+    const lat = document.getElementById('edit_ml_lat')?.value;
+    const lng = document.getElementById('edit_ml_lng')?.value;
+
+    const row = document.getElementById(`admin-row-spot-${id}`);
+    if (row) {
+        row.children[1].innerHTML = `<div>${nama}</div><div class="text-[11px] text-mut font-mono font-normal">${lat}, ${lng}</div>`;
+        row.children[2].innerHTML = `<div class="text-ink font-bold">${wil}</div><div class="text-mut">${kec}, ${kel}</div>`;
+        row.children[3].innerHTML = `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-surface text-ink border-line">${statusLahan}</span>`;
+        row.children[4].textContent = luas || '-';
+        row.children[5].innerHTML = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-md ${alat !== 'Tidak' ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20' : 'bg-surface text-mut'}">${alat}</span>`;
+        row.children[6].textContent = koord;
+
+        const editBtn = row.querySelector('button[onclick*="triggerEditSpot"]');
+        if (editBtn) {
+            editBtn.dataset.lps = nama;
+            editBtn.dataset.wilayah = wil;
+            editBtn.dataset.kec = kec;
+            editBtn.dataset.kel = kel;
+            editBtn.dataset.statusLahan = statusLahan;
+            editBtn.dataset.luas = luas;
+            editBtn.dataset.alat = alat;
+            editBtn.dataset.koord = koord;
+            editBtn.dataset.lat = lat;
+            editBtn.dataset.lng = lng;
+        }
+
+        row.classList.add('bg-acc/15', 'transition-all');
+        setTimeout(() => row.classList.remove('bg-acc/15'), 1800);
+    }
+
     closeModal('modalEditLokasi');
     showToast(`Data lokasi #${id} "${nama}" berhasil diupdate!`, 'check');
 }
@@ -895,22 +1110,41 @@ function hapusMasterLokasiModal(id, nama) {
 function executeHapusMasterLokasi() {
     if (deleteSpotId) {
         const row = document.getElementById(`admin-row-spot-${deleteSpotId}`);
-        if (row) row.remove();
+        if (row) {
+            row.style.transition = 'all 0.35s ease';
+            row.style.opacity = '0';
+            row.style.transform = 'translateX(-30px)';
+            setTimeout(() => {
+                row.remove();
+                const totalEl = document.getElementById('adminTotalSpots');
+                if (totalEl) {
+                    const c = parseInt(totalEl.textContent) || 974;
+                    totalEl.textContent = Math.max(0, c - 1) + ' titik';
+                }
+            }, 350);
+        }
         closeModal('modalHapusLokasi');
         showToast(`Lokasi #${deleteSpotId} berhasil dihapus dari master data!`, 'check');
         deleteSpotId = null;
     }
 }
 
-// --- Interactive Admin: Verifikasi Laporan Petugas ---
+// --- Interactive Admin: Verifikasi & Koreksi Laporan (FR15 & FR16) ---
 function adminVerifikasiLaporan(id) {
     const row = document.getElementById(`admin-rep-row-${id}`);
-    if (row && row.children[5]) {
-        row.children[5].innerHTML = `
-            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20">
-                <i class="w-1.5 h-1.5 rounded-full bg-emerald-500"></i> Terverifikasi
-            </span>
-        `;
+    if (row) {
+        if (row.children[5]) {
+            row.children[5].innerHTML = `
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20 animate-pulse">
+                    <i class="w-1.5 h-1.5 rounded-full bg-emerald-500"></i> Terverifikasi
+                </span>
+            `;
+        }
+        const verifBtn = row.querySelector('button[onclick*="adminVerifikasiLaporan"]');
+        if (verifBtn) verifBtn.remove();
+
+        row.classList.add('bg-emerald-500/[0.08]', 'transition-all');
+        setTimeout(() => row.classList.remove('bg-emerald-500/[0.08]'), 2000);
     }
     showToast(`Laporan #LAP-${id} telah diverifikasi Admin!`, 'check');
 }
@@ -935,25 +1169,95 @@ function handleAdminUpdateLaporan(e) {
     const tonase = document.getElementById('adm_edit_lap_tonase')?.value;
     const ritase = document.getElementById('adm_edit_lap_ritase')?.value;
     const status = document.getElementById('adm_edit_lap_status')?.value;
+    const catatan = document.getElementById('adm_edit_lap_catatan')?.value || '';
 
     const row = document.getElementById(`admin-rep-row-${id}`);
     if (row) {
         if (row.children[3]) row.children[3].textContent = `${tonase} ton`;
         if (row.children[4]) row.children[4].textContent = `${ritase} rit`;
-        const badgeColor = status === 'Siaga' ? 'bg-acc/15 text-acc' : (status === 'Pending' ? 'bg-blue-500/15 text-blue-600' : 'bg-emerald-500/15 text-emerald-600');
+        const badgeColor = status === 'Siaga' ? 'bg-acc/15 text-acc border-acc/25' : (status === 'Pending' ? 'bg-blue-500/15 text-blue-600 border-blue-500/20' : 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20');
         if (row.children[5]) row.children[5].innerHTML = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeColor}">${status}</span>`;
+
+        const btn = row.querySelector('button[onclick*="triggerAdminEditLaporan"]');
+        if (btn) {
+            btn.dataset.tonase = tonase;
+            btn.dataset.ritase = ritase;
+            btn.dataset.status = status;
+            btn.dataset.catatan = catatan;
+        }
+
+        row.classList.add('bg-acc/15', 'transition-all');
+        setTimeout(() => row.classList.remove('bg-acc/15'), 1800);
     }
 
     closeModal('modalAdminEditLaporan');
     showToast(`Koreksi data laporan #LAP-${id} berhasil disimpan!`, 'check');
 }
 
-// --- Interactive Admin: Master Petugas ---
+// --- Interactive Admin: Master Petugas (FR17, FR18, FR19, FR20) ---
+let nextPetugasId = 15;
+
 function handleAdminTambahPetugas(e) {
     e.preventDefault();
     const nama = document.getElementById('pet_nama')?.value || 'Petugas';
+    const wil = document.getElementById('pet_wilayah')?.value || 'Jakarta Pusat';
+    const telp = document.getElementById('pet_telp')?.value || '0812-0000-0000';
+    const posko = document.getElementById('pet_posko')?.value || 'Posko UPK BA';
+    const tugas = document.getElementById('pet_tugas')?.value || 'Sungai Utan Kayu';
+
+    const id = 'PET-' + String(++nextPetugasId).padStart(3, '0');
+    const tbody = document.getElementById('tbodyAdminPetugas');
+    if (tbody) {
+        const tr = document.createElement('tr');
+        tr.className = 'row-hover border-b border-line last:border-0 bg-acc/[0.08] transition-all animate-card-spawn';
+        tr.id = `row-petugas-${id}`;
+        tr.innerHTML = `
+            <td class="p-4 font-mono text-xs text-acc font-bold">${id}</td>
+            <td class="p-4 font-bold text-ink flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-acc/10 text-acc flex items-center justify-center text-xs font-bold border border-acc/20 shadow-2xs">
+                    ${nama.charAt(0).toUpperCase()}
+                </div>
+                <span>${nama}</span>
+            </td>
+            <td class="p-4 text-xs">
+                <div class="text-ink font-bold">${posko}</div>
+                <div class="text-mut">${wil}</div>
+            </td>
+            <td class="p-4 text-xs font-mono text-mut font-semibold">${telp}</td>
+            <td class="p-4 text-xs text-ink font-bold">${tugas}</td>
+            <td class="p-4">
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20">
+                    <i class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></i> Aktif
+                </span>
+            </td>
+            <td class="p-4 text-right whitespace-nowrap">
+                <button type="button"
+                    onclick="triggerEditPetugas(this)"
+                    data-id="${id}"
+                    data-nama="${nama.replace(/"/g, '&quot;')}"
+                    data-wilayah="${wil.replace(/"/g, '&quot;')}"
+                    data-posko="${posko.replace(/"/g, '&quot;')}"
+                    data-telp="${telp}"
+                    data-status="Aktif"
+                    data-tugas="${tugas.replace(/"/g, '&quot;')}"
+                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs mr-1.5">
+                    Edit
+                </button>
+                <button type="button"
+                    onclick="triggerHapusPetugas(this)"
+                    data-id="${id}"
+                    data-nama="${nama.replace(/"/g, '&quot;')}"
+                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
+                    Hapus
+                </button>
+            </td>
+        `;
+        tbody.prepend(tr);
+        setTimeout(() => tr.classList.remove('bg-acc/[0.08]'), 2000);
+    }
+
     closeModal('modalTambahPetugas');
-    showToast(`Petugas baru "${nama}" berhasil ditambahkan!`, 'check');
+    showToast(`Petugas baru "${nama}" (${id}) berhasil ditambahkan!`, 'check');
     e.target.reset();
 }
 
@@ -976,6 +1280,38 @@ function handleAdminUpdatePetugas(e) {
     e.preventDefault();
     const id = document.getElementById('edit_pet_id')?.value;
     const nama = document.getElementById('edit_pet_nama')?.value;
+    const wil = document.getElementById('edit_pet_wilayah')?.value;
+    const posko = document.getElementById('edit_pet_posko')?.value;
+    const telp = document.getElementById('edit_pet_telp')?.value;
+    const status = document.getElementById('edit_pet_status')?.value;
+    const tugas = document.getElementById('edit_pet_tugas')?.value;
+
+    const row = document.getElementById(`row-petugas-${id}`);
+    if (row) {
+        const nameSpan = row.children[1].querySelector('span');
+        if (nameSpan) nameSpan.textContent = nama;
+        row.children[2].innerHTML = `<div class="text-ink font-bold">${posko}</div><div class="text-mut">${wil}</div>`;
+        row.children[3].textContent = telp;
+        row.children[4].textContent = tugas;
+
+        const badgeClass = status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line';
+        const dotClass = status === 'Aktif' ? 'bg-emerald-500' : 'bg-mut';
+        row.children[5].innerHTML = `<span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}"><i class="w-1.5 h-1.5 rounded-full ${dotClass}"></i> ${status}</span>`;
+
+        const editBtn = row.querySelector('button[onclick*="triggerEditPetugas"]');
+        if (editBtn) {
+            editBtn.dataset.nama = nama;
+            editBtn.dataset.wilayah = wil;
+            editBtn.dataset.posko = posko;
+            editBtn.dataset.telp = telp;
+            editBtn.dataset.status = status;
+            editBtn.dataset.tugas = tugas;
+        }
+
+        row.classList.add('bg-acc/15', 'transition-all');
+        setTimeout(() => row.classList.remove('bg-acc/15'), 1800);
+    }
+
     closeModal('modalEditPetugas');
     showToast(`Data petugas "${nama}" (${id}) berhasil diupdate!`, 'check');
 }
@@ -993,7 +1329,12 @@ function hapusPetugasModal(id, nama) {
 function executeHapusPetugas() {
     if (deletePetugasId) {
         const row = document.getElementById(`row-petugas-${deletePetugasId}`);
-        if (row) row.remove();
+        if (row) {
+            row.style.transition = 'all 0.35s ease';
+            row.style.opacity = '0';
+            row.style.transform = 'translateX(-30px)';
+            setTimeout(() => row.remove(), 350);
+        }
         closeModal('modalHapusPetugas');
         showToast(`Petugas ${deletePetugasId} berhasil dihapus!`, 'check');
         deletePetugasId = null;

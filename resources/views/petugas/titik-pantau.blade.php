@@ -11,7 +11,7 @@
                 Titik Pantau Saluran PHB & Kedaruratan
             </h1>
             <p class="text-xs sm:text-sm text-mut mt-1">
-                Pantau status kedaruratan volume tumpukan sampah pada saluran badan air di Jakarta. Total titik terdaftar: <span class="font-bold text-ink">{{ $totalSpots }} titik</span>.
+                Pantau status kedaruratan volume tumpukan sampah pada saluran badan air di Jakarta. Total titik terdaftar: <span class="font-bold text-ink" id="totalSpotsCount">{{ $totalSpots }} titik</span>.
             </p>
         </div>
 
@@ -116,7 +116,13 @@
                 <select id="tambah_spot_id" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
                     <option value="">-- Pilih dari database master titik --</option>
                     @foreach($sampleSpots as $spot)
-                        <option value="{{ $spot->id_spot }}">{{ $spot->lps }} ({{ $spot->wilayah_grup }})</option>
+                        <option value="{{ $spot->id_spot }}"
+                            data-lps="{{ htmlspecialchars($spot->lps, ENT_QUOTES) }}"
+                            data-wil="{{ htmlspecialchars($spot->wilayah_grup, ENT_QUOTES) }}"
+                            data-kec="{{ htmlspecialchars($spot->kec ?? $spot->wilayah_grup, ENT_QUOTES) }}"
+                            data-koord="{{ htmlspecialchars($spot->nama_koordinator ?? 'Tim UPK BA', ENT_QUOTES) }}"
+                            data-lat="{{ $spot->lat }}"
+                            data-lng="{{ $spot->lng }}">{{ $spot->lps }} ({{ $spot->wilayah_grup }})</option>
                     @endforeach
                 </select>
             </div>

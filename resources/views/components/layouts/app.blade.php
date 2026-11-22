@@ -152,6 +152,57 @@
             }
         }
 
+        /* Smooth Fluid Micro-Interactions */
+        .card-lift {
+            transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease;
+        }
+        .card-lift:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.07), 0 6px 12px -4px rgba(0, 0, 0, 0.04);
+            border-color: color-mix(in srgb, var(--acc) 30%, var(--line));
+        }
+
+        .animate-card-spawn {
+            animation: cardSpawn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes cardSpawn {
+            from {
+                opacity: 0;
+                transform: translateY(-14px) scale(0.97);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .radar-beacon {
+            animation: beaconPulse 1.8s infinite cubic-bezier(0.4, 0, 0.6, 1);
+        }
+        @keyframes beaconPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(234, 88, 12, 0.65);
+            }
+            70% {
+                box-shadow: 0 0 0 7px rgba(234, 88, 12, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(234, 88, 12, 0);
+            }
+        }
+
+        button:active, .btn-tactile:active {
+            transform: scale(0.965);
+            transition: transform 0.1s ease;
+        }
+
+        .row-hover {
+            transition: background-color 0.18s ease, transform 0.18s ease;
+        }
+        .row-hover:hover {
+            background-color: color-mix(in srgb, var(--surface) 60%, transparent);
+        }
+
         /* Tactile interactive elements */
         .navb {
             transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
