@@ -137,29 +137,50 @@
 
         .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
 
-        /* Silky View Transitions (ZERO transform on .view so fixed modals never get trapped) */
+        /* Silky View Transitions */
         .view { display: none; }
         .view.on {
             display: block;
-            animation: viewFadeIn .22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: viewFadeSmooth .25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        @keyframes viewFadeIn {
-            from {
+        @keyframes viewFadeSmooth {
+            0% {
                 opacity: 0;
+                transform: translateY(5px);
             }
-            to {
+            100% {
                 opacity: 1;
+                transform: none;
             }
         }
 
-        /* Smooth Fluid Micro-Interactions */
+        /* Smooth Fluid Micro-Interactions & Transitions */
+        button, a, input, select, textarea, .navb, .chip, .spot-card, .card-lift, .row-hover {
+            transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        button:not(:disabled):active, 
+        .btn-tactile:active,
+        .chip:active,
+        .navb:active {
+            transform: scale(0.965);
+            transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
         .card-lift {
-            transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease;
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
         }
         .card-lift:hover {
             transform: translateY(-3px);
-            box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.07), 0 6px 12px -4px rgba(0, 0, 0, 0.04);
-            border-color: color-mix(in srgb, var(--acc) 30%, var(--line));
+            box-shadow: 0 14px 30px -6px rgba(0, 0, 0, 0.08), 0 6px 12px -4px rgba(0, 0, 0, 0.04);
+            border-color: color-mix(in srgb, var(--acc) 35%, var(--line));
+        }
+
+        .row-hover {
+            transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .row-hover:hover {
+            background-color: color-mix(in srgb, var(--surface) 80%, transparent);
         }
 
         .animate-card-spawn {
@@ -191,18 +212,6 @@
             }
         }
 
-        button:active, .btn-tactile:active {
-            transform: scale(0.965);
-            transition: transform 0.1s ease;
-        }
-
-        .row-hover {
-            transition: background-color 0.18s ease, transform 0.18s ease;
-        }
-        .row-hover:hover {
-            background-color: color-mix(in srgb, var(--surface) 60%, transparent);
-        }
-
         /* Tactile interactive elements */
         .navb {
             transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -228,16 +237,6 @@
             color: #FFFFFF;
             border-color: var(--acc);
             box-shadow: 0 4px 12px -2px rgba(234, 88, 12, 0.35);
-        }
-
-        /* Card lift animation */
-        .card-lift {
-            transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s;
-        }
-        .card-lift:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 24px -4px rgba(0, 0, 0, 0.06);
-            border-color: color-mix(in srgb, var(--ink) 25%, var(--line));
         }
 
         /* SVG chart & path animation */
@@ -284,13 +283,6 @@
         @keyframes radarPulse {
             0% { transform: scale(0.8); opacity: 0.8; }
             100% { transform: scale(2.2); opacity: 0; }
-        }
-
-        .row-hover {
-            transition: background .15s ease;
-        }
-        .row-hover:hover {
-            background: color-mix(in srgb, var(--ink) 3.5%, var(--panel));
         }
 
         :focus-visible {

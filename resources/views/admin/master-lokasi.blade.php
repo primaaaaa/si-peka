@@ -51,7 +51,7 @@
                         <th class="p-4 font-bold">Wilayah & Kelurahan</th>
                         <th class="p-4 font-bold">Status Lahan</th>
                         <th class="p-4 font-bold text-right">Luas (m²)</th>
-                        <th class="p-4 font-bold">Alat Berat</th>
+                        <th class="p-4 font-bold min-w-[170px] whitespace-nowrap">Alat Berat Standby</th>
                         <th class="p-4 font-bold">Koordinator Lapangan</th>
                         <th class="p-4 font-bold text-right">Aksi</th>
                     </tr>
@@ -79,8 +79,17 @@
                             <td class="p-4 text-right num text-ink font-bold">
                                 {{ $spot->luas_lahan ? number_format($spot->luas_lahan, 0, ',', '.') : '-' }}
                             </td>
-                            <td class="p-4 text-xs text-mut">
-                                <span class="px-2.5 py-1 rounded-lg bg-surface border border-line font-medium">{{ $spot->alat_berat }}</span>
+                            <td class="p-4 whitespace-nowrap">
+                                @if($spot->alat_berat && !in_array(strtolower($spot->alat_berat), ['tidak', 'tidak ada', '-', 'none']))
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 shadow-2xs">
+                                        <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                                        {{ $spot->alat_berat }}
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
+                                        <i class="w-1.5 h-1.5 rounded-full bg-mut/40"></i> Tidak Ada
+                                    </span>
+                                @endif
                             </td>
                             <td class="p-4 text-xs text-ink font-semibold">
                                 {{ $spot->nama_koordinator ?? '-' }}

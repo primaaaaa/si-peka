@@ -1043,9 +1043,15 @@ function insertAdminSpotRow(s, isNew = false) {
         ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
         : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/25';
 
-    const alatBadge = s.alat && s.alat !== 'Tidak' && s.alat !== 'Tidak Ada'
-        ? `<span class="px-2.5 py-1 rounded-lg bg-surface border border-line font-medium text-xs text-ink">${s.alat}</span>`
-        : `<span class="px-2.5 py-1 rounded-lg bg-surface border border-line font-medium text-xs text-mut">-</span>`;
+    const hasAlat = s.alat && !['tidak', 'tidak ada', '-', 'none'].includes(String(s.alat).toLowerCase());
+    const alatBadge = hasAlat
+        ? `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 shadow-2xs">
+            <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+            ${s.alat}
+        </span>`
+        : `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
+            <i class="w-1.5 h-1.5 rounded-full bg-mut/40"></i> Tidak Ada
+        </span>`;
 
     tr.innerHTML = `
         <td class="p-4 font-mono text-xs text-mut font-bold">#${s.id}</td>
@@ -1063,7 +1069,7 @@ function insertAdminSpotRow(s, isNew = false) {
             </span>
         </td>
         <td class="p-4 text-right num text-ink font-bold">${Number(s.luas || 0).toLocaleString('id-ID')}</td>
-        <td class="p-4 text-xs text-mut">
+        <td class="p-4 whitespace-nowrap">
             ${alatBadge}
         </td>
         <td class="p-4 text-xs text-ink font-semibold">${s.koord || '-'}</td>
@@ -1230,14 +1236,21 @@ function handleAdminUpdateLokasi(e) {
             ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
             : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/25';
 
-        const alatBadge = alat && alat !== 'Tidak' && alat !== 'Tidak Ada'
-            ? `<span class="px-2.5 py-1 rounded-lg bg-surface border border-line font-medium text-xs text-ink">${alat}</span>`
-            : `<span class="px-2.5 py-1 rounded-lg bg-surface border border-line font-medium text-xs text-mut">-</span>`;
+        const hasAlat = alat && !['tidak', 'tidak ada', '-', 'none'].includes(String(alat).toLowerCase());
+        const alatBadge = hasAlat
+            ? `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 shadow-2xs">
+                <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                ${alat}
+            </span>`
+            : `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
+                <i class="w-1.5 h-1.5 rounded-full bg-mut/40"></i> Tidak Ada
+            </span>`;
 
         row.children[1].innerHTML = `<div>${nama}</div><div class="text-[11px] text-mut font-mono font-normal">${lat}, ${lng}</div>`;
         row.children[2].innerHTML = `<div class="text-ink font-bold">${wil}</div><div class="text-mut">${kec}, ${kel}</div>`;
         row.children[3].innerHTML = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${statusLahan}</span>`;
         row.children[4].textContent = Number(luas || 0).toLocaleString('id-ID');
+        row.children[5].className = 'p-4 whitespace-nowrap';
         row.children[5].innerHTML = alatBadge;
         row.children[6].textContent = koord;
 
@@ -1365,66 +1378,146 @@ function handleAdminUpdateLaporan(e) {
 }
 
 // --- Interactive Admin: Master Petugas (FR17, FR18, FR19, FR20) ---
-let nextPetugasId = 15;
+const STORAGE_ADDED_PETUGAS_KEY = 'sipeka_local_added_petugas';
+const STORAGE_EDITED_PETUGAS_KEY = 'sipeka_local_edited_petugas';
+const STORAGE_DELETED_PETUGAS_KEY = 'sipeka_local_deleted_petugas';
+
+function getLocalAddedPetugas() {
+    try {
+        return JSON.parse(localStorage.getItem(STORAGE_ADDED_PETUGAS_KEY) || '[]');
+    } catch {
+        return [];
+    }
+}
+
+function saveLocalAddedPetugas(pet) {
+    const list = getLocalAddedPetugas();
+    list.unshift(pet);
+    localStorage.setItem(STORAGE_ADDED_PETUGAS_KEY, JSON.stringify(list));
+}
+
+function getLocalDeletedPetugas() {
+    try {
+        return JSON.parse(localStorage.getItem(STORAGE_DELETED_PETUGAS_KEY) || '[]');
+    } catch {
+        return [];
+    }
+}
+
+function addLocalDeletedPetugas(id) {
+    let added = getLocalAddedPetugas();
+    added = added.filter(p => String(p.id) !== String(id));
+    localStorage.setItem(STORAGE_ADDED_PETUGAS_KEY, JSON.stringify(added));
+
+    const list = getLocalDeletedPetugas();
+    if (!list.includes(String(id))) {
+        list.push(String(id));
+        localStorage.setItem(STORAGE_DELETED_PETUGAS_KEY, JSON.stringify(list));
+    }
+}
+
+function getLocalEditedPetugas() {
+    try {
+        return JSON.parse(localStorage.getItem(STORAGE_EDITED_PETUGAS_KEY) || '{}');
+    } catch {
+        return {};
+    }
+}
+
+function saveLocalEditedPetugas(id, data) {
+    const map = getLocalEditedPetugas();
+    map[String(id)] = data;
+    localStorage.setItem(STORAGE_EDITED_PETUGAS_KEY, JSON.stringify(map));
+}
+
+function getNextPetugasId() {
+    let maxNum = 5;
+    document.querySelectorAll('#tbodyAdminPetugas tr').forEach(tr => {
+        const idText = tr.id || '';
+        const match = idText.match(/row-petugas-P-(\d+)/i) || tr.children[0]?.textContent?.match(/P-(\d+)/i);
+        if (match) {
+            const num = parseInt(match[1], 10);
+            if (!isNaN(num) && num > maxNum) maxNum = num;
+        }
+    });
+    const localAdded = getLocalAddedPetugas();
+    localAdded.forEach(p => {
+        const match = String(p.id).match(/P-(\d+)/i);
+        if (match) {
+            const num = parseInt(match[1], 10);
+            if (!isNaN(num) && num > maxNum) maxNum = num;
+        }
+    });
+    return 'P-' + String(maxNum + 1).padStart(3, '0');
+}
+
+function insertPetugasRow(p, isNew = false) {
+    const tbody = document.getElementById('tbodyAdminPetugas');
+    if (!tbody) return;
+
+    const tr = document.createElement('tr');
+    tr.className = `row-hover border-b border-line last:border-0 ${isNew ? 'bg-acc/[0.06] animate-card-spawn' : ''} transition-all`;
+    tr.id = `row-petugas-${p.id}`;
+    tr.innerHTML = `
+        <td class="p-4 font-mono text-xs text-mut font-bold">${p.id}</td>
+        <td class="p-4 font-bold text-ink flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-surface border border-line flex items-center justify-center text-xs font-bold text-ink shadow-2xs">
+                ${(p.nama || 'P').charAt(0).toUpperCase()}
+            </div>
+            <span>${p.nama}</span>
+        </td>
+        <td class="p-4 text-xs">
+            <div class="text-ink font-bold">${p.posko}</div>
+            <div class="text-mut">${p.wilayah}</div>
+        </td>
+        <td class="p-4 text-xs font-mono text-mut font-semibold">${p.telp}</td>
+        <td class="p-4 text-xs text-ink font-bold">${p.tugas}</td>
+        <td class="p-4">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${p.status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line'}">
+                <i class="w-1.5 h-1.5 rounded-full ${p.status === 'Aktif' ? 'bg-emerald-500 animate-pulse' : 'bg-mut'}"></i> ${p.status || 'Aktif'}
+            </span>
+        </td>
+        <td class="p-4 text-right whitespace-nowrap">
+            <button type="button"
+                onclick="triggerEditPetugas(this)"
+                data-id="${p.id}"
+                data-nama="${(p.nama || '').replace(/"/g, '&quot;')}"
+                data-wilayah="${(p.wilayah || '').replace(/"/g, '&quot;')}"
+                data-posko="${(p.posko || '').replace(/"/g, '&quot;')}"
+                data-telp="${p.telp}"
+                data-status="${p.status || 'Aktif'}"
+                data-tugas="${(p.tugas || '').replace(/"/g, '&quot;')}"
+                class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs mr-1.5">
+                Edit
+            </button>
+            <button type="button"
+                onclick="triggerHapusPetugas(this)"
+                data-id="${p.id}"
+                data-nama="${(p.nama || '').replace(/"/g, '&quot;')}"
+                class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
+                Hapus
+            </button>
+        </td>
+    `;
+    tbody.prepend(tr);
+    if (isNew) {
+        setTimeout(() => tr.classList.remove('bg-acc/[0.06]'), 2000);
+    }
+}
 
 function handleAdminTambahPetugas(e) {
     e.preventDefault();
-    const nama = document.getElementById('pet_nama')?.value || 'Petugas';
+    const nama = document.getElementById('pet_nama')?.value.trim() || 'Petugas Baru';
     const wil = document.getElementById('pet_wilayah')?.value || 'Jakarta Pusat';
-    const telp = document.getElementById('pet_telp')?.value || '0812-0000-0000';
-    const posko = document.getElementById('pet_posko')?.value || 'Posko UPK BA';
-    const tugas = document.getElementById('pet_tugas')?.value || 'Sungai Utan Kayu';
+    const telp = document.getElementById('pet_telp')?.value.trim() || '0812-0000-0000';
+    const posko = document.getElementById('pet_posko')?.value.trim() || 'Posko UPK BA';
+    const tugas = document.getElementById('pet_tugas')?.value.trim() || 'Sungai Utan Kayu';
 
-    const id = 'PET-' + String(++nextPetugasId).padStart(3, '0');
-    const tbody = document.getElementById('tbodyAdminPetugas');
-    if (tbody) {
-        const tr = document.createElement('tr');
-        tr.className = 'row-hover border-b border-line last:border-0 bg-acc/[0.08] transition-all animate-card-spawn';
-        tr.id = `row-petugas-${id}`;
-        tr.innerHTML = `
-            <td class="p-4 font-mono text-xs text-acc font-bold">${id}</td>
-            <td class="p-4 font-bold text-ink flex items-center gap-3">
-                <div class="w-8 h-8 rounded-full bg-acc/10 text-acc flex items-center justify-center text-xs font-bold border border-acc/20 shadow-2xs">
-                    ${nama.charAt(0).toUpperCase()}
-                </div>
-                <span>${nama}</span>
-            </td>
-            <td class="p-4 text-xs">
-                <div class="text-ink font-bold">${posko}</div>
-                <div class="text-mut">${wil}</div>
-            </td>
-            <td class="p-4 text-xs font-mono text-mut font-semibold">${telp}</td>
-            <td class="p-4 text-xs text-ink font-bold">${tugas}</td>
-            <td class="p-4">
-                <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20">
-                    <i class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></i> Aktif
-                </span>
-            </td>
-            <td class="p-4 text-right whitespace-nowrap">
-                <button type="button"
-                    onclick="triggerEditPetugas(this)"
-                    data-id="${id}"
-                    data-nama="${nama.replace(/"/g, '&quot;')}"
-                    data-wilayah="${wil.replace(/"/g, '&quot;')}"
-                    data-posko="${posko.replace(/"/g, '&quot;')}"
-                    data-telp="${telp}"
-                    data-status="Aktif"
-                    data-tugas="${tugas.replace(/"/g, '&quot;')}"
-                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs mr-1.5">
-                    Edit
-                </button>
-                <button type="button"
-                    onclick="triggerHapusPetugas(this)"
-                    data-id="${id}"
-                    data-nama="${nama.replace(/"/g, '&quot;')}"
-                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
-                    Hapus
-                </button>
-            </td>
-        `;
-        tbody.prepend(tr);
-        setTimeout(() => tr.classList.remove('bg-acc/[0.08]'), 2000);
-    }
+    const id = getNextPetugasId();
+    const petObj = { id, nama, wil: wil, wilayah: wil, telp, posko, tugas, status: 'Aktif' };
+
+    insertPetugasRow(petObj, true);
+    saveLocalAddedPetugas(petObj);
 
     closeModal('modalTambahPetugas');
     showToast(`Petugas baru "${nama}" (${id}) berhasil ditambahkan!`, 'check');
@@ -1478,6 +1571,8 @@ function handleAdminUpdatePetugas(e) {
             editBtn.dataset.tugas = tugas;
         }
 
+        saveLocalEditedPetugas(id, { nama, wil, posko, telp, status, tugas });
+
         row.classList.add('bg-acc/15', 'transition-all');
         setTimeout(() => row.classList.remove('bg-acc/15'), 1800);
     }
@@ -1505,10 +1600,54 @@ function executeHapusPetugas() {
             row.style.transform = 'translateX(-30px)';
             setTimeout(() => row.remove(), 350);
         }
+        addLocalDeletedPetugas(deletePetugasId);
         closeModal('modalHapusPetugas');
         showToast(`Petugas ${deletePetugasId} berhasil dihapus!`, 'check');
         deletePetugasId = null;
     }
+}
+
+function restoreLocalPetugas() {
+    const deleted = getLocalDeletedPetugas();
+    deleted.forEach(id => {
+        const row = document.getElementById(`row-petugas-${id}`);
+        if (row) row.remove();
+    });
+
+    const added = getLocalAddedPetugas();
+    if (added.length > 0) {
+        added.forEach(p => {
+            if (!document.getElementById(`row-petugas-${p.id}`)) {
+                insertPetugasRow(p, false);
+            }
+        });
+    }
+
+    const edited = getLocalEditedPetugas();
+    Object.entries(edited).forEach(([id, data]) => {
+        const row = document.getElementById(`row-petugas-${id}`);
+        if (row) {
+            const nameSpan = row.children[1].querySelector('span');
+            if (nameSpan) nameSpan.textContent = data.nama;
+            row.children[2].innerHTML = `<div class="text-ink font-bold">${data.posko}</div><div class="text-mut">${data.wil}</div>`;
+            row.children[3].textContent = data.telp;
+            row.children[4].textContent = data.tugas;
+
+            const badgeClass = data.status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line';
+            const dotClass = data.status === 'Aktif' ? 'bg-emerald-500' : 'bg-mut';
+            row.children[5].innerHTML = `<span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}"><i class="w-1.5 h-1.5 rounded-full ${dotClass}"></i> ${data.status}</span>`;
+
+            const editBtn = row.querySelector('button[onclick*="triggerEditPetugas"]');
+            if (editBtn) {
+                editBtn.dataset.nama = data.nama;
+                editBtn.dataset.wilayah = data.wil;
+                editBtn.dataset.posko = data.posko;
+                editBtn.dataset.telp = data.telp;
+                editBtn.dataset.status = data.status;
+                editBtn.dataset.tugas = data.tugas;
+            }
+        }
+    });
 }
 
 // --- Initialization on Page Load ---
@@ -1541,6 +1680,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderBottomNav('petugas');
     go(location.hash.slice(1) || 'ringkasan');
 
-    // Restore any locally added, edited, or deleted spots
+    // Restore any locally added, edited, or deleted spots and petugas
     restoreLocalMasterSpots();
+    restoreLocalPetugas();
 });
