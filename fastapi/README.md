@@ -1,50 +1,58 @@
 # SiPeka - FastAPI Model Server
 
-Backend Machine Learning Service untuk Unit Penanganan Sampah Badan Air di Wilayah DKI Jakarta.
+Backend Machine Learning Service untuk Unit Penanganan Sampah Badan Air (UPK BA) Wilayah DKI Jakarta.
 
-## 👥 Penanggung Jawab
-- **Dandi** (Finalisasi Model ML & Deploy FastAPI)
+## Penanggung Jawab
+- **Dandi** (Model ML & Deploy FastAPI)
 - **Arya** (Cleaning Data & FastAPI Support)
 - **Prima** (Project Manager)
 - **Radith** (Frontend Dashboard Web & Database SQL)
 
-## 🚀 Cara Menjalankan FastAPI Server (Lokal)
+## Model Terintegrasi (`.pkl` & `.h5`)
+
+Model terlatih aktif sudah terpasang di folder `fastapi/models/`:
+- `active_model.pkl` — Pickle bundle bobot `LinearRegression` (`v2`) + `3.072` profil titik lokasi
+- `active_model.h5` — HDF5 bundle berisi bobot, encoder, profil titik, dan forecast `974` entri PHB v3
+- `active_model.joblib` & `active_model.json` — Salinan joblib dan metadata model aktif (`linearregression_v2_20261123_104848`)
+
+Engine inferensi di [model_engine.py](model_engine.py) mendukung pembacaan langsung dari `.pkl` maupun `.h5` (via `h5py`) menggunakan NumPy tanpa dependensi PySpark/JVM.
+
+## Cara Menjalankan FastAPI Server (Lokal)
 
 1. Masuk ke direktori `fastapi`:
-   ```bash
+   ```powershell
    cd fastapi
    ```
 
-2. Buat virtual environment (opsional tapi sangat disarankan):
-   ```bash
-   python -m venv venv
-   # Di Windows:
-   .\venv\Scripts\activate
-   # Di Mac/Linux:
-   source venv/bin/activate
-   ```
-
-3. Install dependensi:
-   ```bash
+2. Install dependensi Python:
+   ```powershell
    pip install -r requirements.txt
    ```
 
-4. Jalankan server dengan Uvicorn:
-   ```bash
+3. Jalankan server Uvicorn:
+   ```powershell
    uvicorn main:app --reload --port 8000
    ```
 
-5. Akses dokumentasi interaktif Swagger UI:
-   - **Swagger Docs**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-   - **ReDoc**: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
-   - **Health Check**: [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
+4. Akses endpoint & dokumentasi:
+   - **Swagger Docs**: `http://127.0.0.1:8000/docs`
+   - **Health Check**: `http://127.0.0.1:8000/api/health`
+   - **Info Model**: `http://127.0.0.1:8000/api/model-info`
+   - **Prediksi Harian/Mingguan/Bulanan**: `GET /api/predict/daily?wilayah=Semua&timeframe=daily&format=pkl`
+   - **Ringkasan 5 Wilayah**: `GET /api/predict/summary?timeframe=daily&format=pkl`
+   - **Prediksi per ID Titik**: `GET /api/predict/spot/{spot_id}?horizon=7&format=pkl`
+   - **Prediksi per Nama Titik**: `GET /api/predict/titik?titik=Sungai%20Utan%20Kayu%20Jl%20Pengayoman`
+   - **Inferensi Kustom**: `POST /api/predict/custom`
 
-## 🧠 Cara Dandi Memasang Model Machine Learning
+*(Tambahkan query `format=h5` atau `model_format: "h5"` jika ingin membaca bobot dari `active_model.h5`.)*
 
-1. Simpan model terlatih Dandi dengan format `.pkl` atau `.joblib`:
-   ```python
-   import joblib
-   joblib.dump(model, "models/model_volume_sampah.pkl")
-   ```
-2. Taruh file `model_volume_sampah.pkl` di folder `fastapi/models/`.
-3. Server `main.py` akan otomatis mendeteksi keberadaan model dan beralih dari mode simulasi ke mode inferensi model ML produksi!
+## CLI Bridge untuk Laravel
+
+Jika server FastAPI tidak dijalankan, Laravel ([PredictionService.php](../app/Services/PredictionService.php)) otomatis memanggil [predict_cli.py](predict_cli.py):
+
+```powershell
+python predict_cli.py --action info --format h5
+python predict_cli.py --action daily --wilayah Semua --timeframe daily
+python predict_cli.py --action summary --timeframe daily
+python predict_cli.py --action spot --spot-id 1 --horizon 7
+```

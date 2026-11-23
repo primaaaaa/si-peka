@@ -1,58 +1,85 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SiPeka — Sistem Prediksi Volume Sampah Badan Air DKI Jakarta
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi web **SiPeka** berbasis **Laravel 13** dan **FastAPI** untuk memantau titik saluran PHB/sungai/waduk, memprediksi volume pengangkutan sampah harian (`m³`), dan mengestimasi kebutuhan armada truk serta personil UPK Badan Air di 5 wilayah DKI Jakarta.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Arsitektur Sistem
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```text
+Browser (Blade + public/js/sipeka.js + Leaflet GIS)
+        │
+        ▼
+Laravel 13 (DashboardController, PredictionController, PredictionService)
+        ├──► HTTP -> FastAPI Server (fastapi/main.py, port 8000)
+        └──► Fallback otomatis -> Python CLI Bridge (fastapi/predict_cli.py)
+                                        │
+                                        ▼
+                        fastapi/model_engine.py (NumPy + h5py)
+                        ├── fastapi/models/active_model.pkl
+                        ├── fastapi/models/active_model.h5
+                        └── fastapi/data/titik_phb_v3_forecast.json
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## Model Machine Learning Terintegrasi
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Model terlatih di `fastapi/models/` diekstrak dari pipeline **PySpark `LinearRegression` (`v2`)** agar dapat dijalankan cepat tanpa dependensi Java/PySpark saat inferensi:
 
-## Code of Conduct
+- **Versi model aktif**: `linearregression_v2_20261123_104848`
+- **Format tersedia**: `active_model.pkl`, `active_model.h5`, `active_model.joblib`, dan `active_model.json`
+- **Cakupan profil**: `3.072` profil titik lokasi & `974` entri `dataset_titik_phb-v3.json`
+- **Satuan prediksi**: meter kubik (`m³`) per hari (asumsi armada: `1 truk = 16 m³/rit`, `3 petugas/truk`)
+- **Metrik evaluasi** (`active_model.json`):
+  - **Validation**: `RMSE = 3,2933 m³`, `MAE = 0,9446 m³`, `R² = 0,0869`
+  - **Test**: `RMSE = 3,7333 m³`, `MAE = 0,8952 m³`, `R² = 0,1587`
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## Struktur Utama
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+- [app/Http/Controllers/DashboardController.php](app/Http/Controllers/DashboardController.php) — Menyajikan dashboard utama (`12` titik awal agar ringan) beserta metadata & prediksi awal model.
+- [app/Http/Controllers/PredictionController.php](app/Http/Controllers/PredictionController.php) & [app/Services/PredictionService.php](app/Services/PredictionService.php) — Bridge API `/ml/*` ke FastAPI dengan caching file & fallback CLI lokal.
+- [routes/web.php](routes/web.php) — Rute `/` dan grup `/ml/*` (`/ml/health`, `/ml/predict/daily`, `/ml/predict/summary`, `/ml/predict/spot/{spotId}`, `/ml/predict/titik`, `/ml/spots`).
+- [resources/views/](resources/views/) & [public/js/sipeka.js](public/js/sipeka.js) — Antarmuka Ringkasan, Prediksi Armada, Titik Pantau & Kedaruratan (pagination + pencarian penuh `974` titik), Input Laporan, Rute GIS/Skematik (4 titik prioritas berprediksi ML per wilayah), dan panel Admin.
+- [fastapi/main.py](fastapi/main.py), [fastapi/model_engine.py](fastapi/model_engine.py), [fastapi/predict_cli.py](fastapi/predict_cli.py) — Service inferensi FastAPI + CLI untuk `.pkl` dan `.h5`.
+- [database/seeders/SpotSeeder.php](database/seeders/SpotSeeder.php) — Seeder titik saluran PHB dari `database/seeders/data/dataset_titik_phb-v3.json`.
+- [tests/Feature/PredictionIntegrationTest.php](tests/Feature/PredictionIntegrationTest.php) — Feature test integrasi halaman utama dan seluruh endpoint `/ml/*`.
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Cara Menjalankan
+
+### 1. Setup Laravel (Pertama Kali)
+
+Pastikan **PHP 8.3+**, **Composer**, **Node.js**, dan **Python 3.12+** tersedia:
+
+```powershell
+composer run setup
+```
+
+*(Jika `.env` sudah ada dan ingin menjalankan Laragon di `http://si-peka.test`, pastikan `SIPEKA_ML_URL=http://127.0.0.1:8000` di `.env` jika memakai FastAPI.)*
+
+### 2. Jalankan FastAPI ML Server (Opsional, Direkomendasikan)
+
+```powershell
+cd fastapi
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+```
+
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- Health Check: `http://127.0.0.1:8000/api/health`
+
+> Jika FastAPI tidak dijalankan, Laravel otomatis menggunakan `fastapi/predict_cli.py` untuk membaca `active_model.pkl` / `active_model.h5`.
+
+### 3. Jalankan Laravel & Pengujian
+
+```powershell
+# Jika memakai artisan serve (gunakan port berbeda dari FastAPI, mis. 8001)
+php artisan serve --port=8001
+
+# Jalankan test suite
+php artisan test
+```

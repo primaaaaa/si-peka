@@ -30,9 +30,9 @@
             <div>
                 <div class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl text-ink num tracking-tight">
                     <span id="k1">0</span>
-                    <span class="text-sm font-bold text-mut">ton</span>
+                    <span class="text-sm font-bold text-mut">m³</span>
                 </div>
-                <div class="text-[11px] text-mut mt-1">Data aktual lapangan</div>
+                <div class="text-[11px] text-mut mt-1">Estimasi baseline kemarin</div>
             </div>
         </div>
 
@@ -46,9 +46,9 @@
             <div>
                 <div class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl text-acc num tracking-tight">
                     <span id="k2">0</span>
-                    <span class="text-sm font-bold text-acc/80">ton</span>
+                    <span class="text-sm font-bold text-acc/80">m³</span>
                 </div>
-                <div class="text-[11px] text-acc/80 mt-1 font-medium">Estimasi Model AI</div>
+                <div class="text-[11px] text-acc/80 mt-1 font-medium">Model ML (.pkl / .h5)</div>
             </div>
         </div>
 
@@ -64,7 +64,7 @@
                     <span id="k3">0</span>
                     <span class="text-sm font-bold text-mut">unit</span>
                 </div>
-                <div class="text-[11px] text-mut mt-1">Armada 16 ton/rit</div>
+                <div class="text-[11px] text-mut mt-1">Armada 16 m³/rit</div>
             </div>
         </div>
 
@@ -96,7 +96,7 @@
                             Tren Volume Harian: 30 Hari Historis & 7 Hari Prediksi
                         </h2>
                         <p class="text-xs text-mut mt-0.5">
-                            Dalam satuan ton per hari. Area oranye transparan merepresentasikan rentang estimasi interval kepercayaan.
+                            Dalam satuan meter kubik (m³) per hari. Area oranye transparan merepresentasikan rentang interval kepercayaan 95%.
                         </p>
                     </div>
                     <div class="flex items-center gap-4 text-xs font-semibold">
@@ -119,8 +119,8 @@
             </div>
             
             <div class="pt-4 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs text-mut">
-                <span>Model AI terkalibrasi dengan moving average badan air</span>
-                <span class="font-semibold text-ink">Update terakhir: Hari ini 05:00 WIB</span>
+                <span id="mlModelFooter">Model aktif: {{ $mlMeta['model'] ?? 'LinearRegression' }} ({{ $mlMeta['versi_fitur'] ?? 'v2' }}) · {{ $mlMeta['model_version'] ?? '-' }}</span>
+                <span class="font-semibold text-ink">Format: {{ strtoupper(implode(', ', $mlMeta['available_formats'] ?? ['pkl', 'h5'])) }}</span>
             </div>
         </div>
 

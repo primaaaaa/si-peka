@@ -12,6 +12,9 @@
     @include('admin.master-petugas')
 
     @push('scripts')
+        <script>
+            window.SIPEKA_ML = @json($sipekaMlConfig ?? []);
+        </script>
         <script src="{{ asset('js/sipeka.js') }}"></script>
     @endpush
 </x-layouts.app>

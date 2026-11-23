@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'sipeka_ml' => [
+        'url' => env('SIPEKA_ML_URL', 'http://127.0.0.1:8000'),
+        'timeout' => (float) env('SIPEKA_ML_TIMEOUT', 1.8),
+        'python_bin' => env('SIPEKA_PYTHON_BIN', 'python'),
+        'preferred_format' => env('SIPEKA_MODEL_FORMAT', 'pkl'),
+    ],
+
 ];

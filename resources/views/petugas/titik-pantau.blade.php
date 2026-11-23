@@ -42,15 +42,15 @@
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5" id="spotCardsGrid">
         @foreach($sampleSpots as $spot)
             @php
-                // Tentukan status kedaruratan berdasar ID untuk demonstrasi AI prediction
-                $statusKedaruratan = ($spot->id_spot % 7 === 0) ? 'siaga' : (($spot->id_spot % 3 === 0) ? 'waspada' : 'normal');
+                $statusKedaruratan = $spot->ml_status ?? 'normal';
                 $statusLabel = match($statusKedaruratan) {
                     'siaga' => 'Siaga Lonjakan',
                     'waspada' => 'Waspada',
                     default => 'Normal',
                 };
-                $prediksiBesok = round(12 + (($spot->id_spot * 17) % 35), 1);
-                $kebutuhanTruk = ceil($prediksiBesok / 16);
+                $prediksiBesok = $spot->ml_prediksi_m3 ?? 1.1;
+                $kebutuhanTruk = $spot->ml_truk ?? max(1, (int) ceil($prediksiBesok / 16));
+                $bebanPersen = $spot->ml_beban_persen ?? 28;
             @endphp
             <div class="spot-card card-lift rounded-3xl bg-panel border border-line p-5 sm:p-6 flex flex-col justify-between shadow-subtle"
                  data-name="{{ strtolower($spot->lps) }}"
@@ -79,7 +79,7 @@
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <span class="text-mut text-[10px] block font-medium">Prediksi Sampah:</span>
-                                <span class="font-extrabold text-ink num text-sm">{{ $prediksiBesok }} ton</span>
+                                <span class="font-extrabold text-ink num text-sm">{{ $prediksiBesok }} m³</span>
                             </div>
                             <div>
                                 <span class="text-mut text-[10px] block font-medium">Armada Truk:</span>
@@ -91,11 +91,11 @@
                             <div class="flex justify-between items-center text-[10px] text-mut mb-1 font-semibold">
                                 <span>Beban Kapasitas Aliran</span>
                                 <span class="{{ $statusKedaruratan === 'siaga' ? 'text-acc font-bold' : ($statusKedaruratan === 'waspada' ? 'text-amber-500 font-bold' : 'text-emerald-600') }}">
-                                    {{ $statusKedaruratan === 'siaga' ? '88% (Tinggi)' : ($statusKedaruratan === 'waspada' ? '60% (Sedang)' : '32% (Lancar)') }}
+                                    {{ $bebanPersen }}% ({{ $statusKedaruratan === 'siaga' ? 'Tinggi' : ($statusKedaruratan === 'waspada' ? 'Sedang' : 'Lancar') }})
                                 </span>
                             </div>
                             <div class="w-full bg-line/60 h-1.5 rounded-full overflow-hidden">
-                                <div class="h-full rounded-full transition-all duration-500 {{ $statusKedaruratan === 'siaga' ? 'bg-acc w-[88%]' : ($statusKedaruratan === 'waspada' ? 'bg-amber-500 w-[60%]' : 'bg-emerald-500 w-[32%]') }}"></div>
+                                <div class="h-full rounded-full transition-all duration-500 {{ $statusKedaruratan === 'siaga' ? 'bg-acc' : ($statusKedaruratan === 'waspada' ? 'bg-amber-500' : 'bg-emerald-500') }}" style="width: {{ $bebanPersen }}%"></div>
                             </div>
                         </div>
                     </div>
@@ -143,22 +143,28 @@
         @endforeach
     </div>
 
+    <!-- Kontrol Pagination Titik Pantau -->
+    <div id="spotPaginationBar" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+        <span class="text-xs text-mut font-medium" id="spotPaginationInfo">
+            Menampilkan {{ $sampleSpots->count() }} dari {{ $totalSpots }} titik
+        </span>
+        <div class="flex items-center gap-2">
+            <button type="button" id="btnLoadMoreSpots" onclick="loadMoreSpots()" class="px-4 py-2 rounded-2xl bg-panel border border-line hover:border-acc text-ink hover:text-acc font-bold text-xs transition active:scale-95 shadow-2xs">
+                Muat 24 Titik Lagi
+            </button>
+            <button type="button" id="btnShowAllSpots" onclick="loadAllSpots()" class="px-4 py-2 rounded-2xl bg-surface border border-line hover:border-ink text-mut hover:text-ink font-bold text-xs transition active:scale-95">
+                Tampilkan Semua
+            </button>
+        </div>
+    </div>
+
     <!-- Modal Tambah Titik Pantau -->
     <x-modal id="modalTambahPantau" title="Tambah Titik Lokasi untuk Diprediksi">
         <form id="formTambahTitikPantau" onsubmit="handleTambahTitikPantau(event)" class="space-y-4">
             <div>
                 <label for="tambah_spot_id" class="block text-xs font-bold text-ink mb-1.5">Pilih Lokasi Aliran Sungai / LPS</label>
                 <select id="tambah_spot_id" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
-                    <option value="">-- Pilih dari database master titik --</option>
-                    @foreach($sampleSpots as $spot)
-                        <option value="{{ $spot->id_spot }}"
-                            data-lps="{{ htmlspecialchars($spot->lps, ENT_QUOTES) }}"
-                            data-wil="{{ htmlspecialchars($spot->wilayah_grup, ENT_QUOTES) }}"
-                            data-kec="{{ htmlspecialchars($spot->kec ?? $spot->wilayah_grup, ENT_QUOTES) }}"
-                            data-koord="{{ htmlspecialchars($spot->nama_koordinator ?? 'Tim UPK BA', ENT_QUOTES) }}"
-                            data-lat="{{ $spot->lat }}"
-                            data-lng="{{ $spot->lng }}">{{ $spot->lps }} ({{ $spot->wilayah_grup }})</option>
-                    @endforeach
+                    <option value="">-- Pilih dari database master titik (974 titik) --</option>
                 </select>
             </div>
 
@@ -196,7 +202,7 @@
             <div class="grid grid-cols-2 gap-3">
                 <div class="p-3.5 rounded-2xl bg-surface border border-line">
                     <span class="text-mut text-[10px] block font-medium">Prediksi Tumpukan:</span>
-                    <span class="font-head font-extrabold text-xl text-ink num" id="cekVolume">0 Ton</span>
+                    <span class="font-head font-extrabold text-xl text-ink num" id="cekVolume">0 m³</span>
                 </div>
                 <div class="p-3.5 rounded-2xl bg-surface border border-line">
                     <span class="text-mut text-[10px] block font-medium">Kebutuhan Armada:</span>

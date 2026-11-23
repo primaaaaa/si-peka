@@ -1,6 +1,9 @@
 # Direktori Model Machine Learning
 
-Letakkan file model machine learning terlatih Dandi di folder ini dengan nama:
-`model_volume_sampah.pkl` (atau `model_volume_sampah.joblib`).
+Model terlatih aktif SiPeka telah terpasang di folder ini:
+- `active_model.pkl` (Pickle bundle model LinearRegression v2 + 3.072 profil titik)
+- `active_model.h5` (HDF5 model bundle + profil titik + forecast PHB v3)
+- `active_model.joblib` & `active_model.json` (metadata model aktif)
+- `linearregression_v2_20261123_104848.*` (artefak berversi, metadata, dan tabel metrik)
 
-Jika file belum ada, backend `main.py` akan otomatis menjalankan mesin estimasi terkalibrasi secara dinamis sehingga website SiPeka tetap aktif dan fungsional.
+`fastapi/model_engine.py` dan `fastapi/main.py` mendukung pembacaan langsung dari `.pkl` maupun `.h5` tanpa dependensi PySpark/JVM.

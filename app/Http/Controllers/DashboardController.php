@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Spot;
-use Illuminate\Http\Request;
+use App\Services\PredictionService;
 use Illuminate\Support\Facades\File;
 
 class DashboardController extends Controller
@@ -11,18 +11,18 @@ class DashboardController extends Controller
     /**
      * Tampilkan halaman utama dashboard SiPeka.
      */
-    public function index()
+    public function index(PredictionService $predictionService)
     {
         $totalSpots = 0;
         $sampleSpots = collect();
 
-        // 1. Coba ambil dari Database Eloquent
+        // 1. Coba ambil 12 titik awal dari Database Eloquent (sisanya dimuat asinkron via /ml/spots)
         try {
             $totalSpots = Spot::count();
             if ($totalSpots > 0) {
                 $sampleSpots = Spot::query()
                     ->orderBy('id_spot')
-                    ->take(50)
+                    ->limit(12)
                     ->get();
             }
         } catch (\Throwable $e) {
@@ -36,7 +36,7 @@ class DashboardController extends Controller
                 $raw = json_decode(File::get($jsonPath), true);
                 if (is_array($raw)) {
                     $totalSpots = count($raw);
-                    $sampleSpots = collect(array_slice($raw, 0, 50))->map(function ($item) {
+                    $sampleSpots = collect(array_slice($raw, 0, 12))->map(function ($item) {
                         return (object) [
                             'id_spot'          => $item['id'] ?? null,
                             'kode_kab'         => $item['kode_kab'] ?? 0,
@@ -257,6 +257,64 @@ class DashboardController extends Controller
             ],
         ];
 
-        return view('dashboard', compact('totalSpots', 'sampleSpots', 'wilayahList', 'sampleReports', 'samplePetugas'));
+        // Integrasikan prediksi model ML terlatih (.pkl / .h5) ke setiap titik pantau & ringkasan awal
+        $mlMeta = $predictionService->getModelMetadata();
+        $forecastMap = $predictionService->getPhbV3ForecastMap();
+
+        $sampleSpots = $sampleSpots->map(function (object $spot) use ($forecastMap): object {
+            $spotId = isset($spot->id_spot) ? (int) $spot->id_spot : null;
+            $spotKey = strtoupper(trim((string) ($spot->lps ?? '')));
+            $fc = ($spotId !== null && isset($forecastMap['by_id'][$spotId]))
+                ? $forecastMap['by_id'][$spotId]
+                : ($forecastMap['by_name'][$spotKey] ?? null);
+
+            $predM3 = isset($fc['prediksi_hari_pertama_m3'])
+                ? round((float) $fc['prediksi_hari_pertama_m3'], 2)
+                : (isset($fc['rata_prediksi_harian_m3']) ? round((float) $fc['rata_prediksi_harian_m3'], 2) : 1.1);
+
+            $status = $predM3 >= 2.2 ? 'siaga' : ($predM3 >= 1.5 ? 'waspada' : 'normal');
+            $spot->ml_prediksi_m3 = $predM3;
+            $spot->ml_rata_30hari_m3 = isset($fc['total_prediksi_30hari_m3']) ? round((float) $fc['total_prediksi_30hari_m3'], 2) : round($predM3 * 30, 2);
+            $spot->ml_status = $status;
+            $spot->ml_truk = max(1, (int) ceil($predM3 / 16));
+            $spot->ml_beban_persen = min(98, max(12, (int) round(($predM3 / 4.0) * 100)));
+            $spot->ml_in_history = (bool) ($fc['ada_di_histori_sipeka'] ?? false);
+
+            return $spot;
+        });
+
+        $mlInitialDaily = null;
+        $mlInitialSummary = null;
+        try {
+            $mlInitialDaily = $predictionService->getDailyPredictions('Semua', 'daily');
+            $mlInitialSummary = $predictionService->getPredictionSummary('daily');
+        } catch (\Throwable) {
+            // Frontend tetap dapat memuat via /ml/predict/* atau fallback kalibrasi
+        }
+
+        $sipekaMlConfig = [
+            'meta' => $mlMeta,
+            'initialDaily' => $mlInitialDaily,
+            'initialSummary' => $mlInitialSummary,
+            'endpoints' => [
+                'health' => route('ml.health'),
+                'daily' => route('ml.predict.daily'),
+                'summary' => route('ml.predict.summary'),
+                'titik' => route('ml.predict.titik'),
+                'spots' => route('ml.spots'),
+            ],
+        ];
+
+        return view('dashboard', compact(
+            'totalSpots',
+            'sampleSpots',
+            'wilayahList',
+            'sampleReports',
+            'samplePetugas',
+            'mlMeta',
+            'mlInitialDaily',
+            'mlInitialSummary',
+            'sipekaMlConfig'
+        ));
     }
 }

@@ -11,7 +11,7 @@
                 Prediksi Volume Sampah & Alokasi Armada
             </h1>
             <p class="text-xs sm:text-sm text-mut mt-1">
-                Estimasi hasil model Big Data untuk menentukan kebutuhan armada truk dan personil UPK Badan Air. Asumsi dasar 1 unit truk = 16 ton/hari, 3 personil/truk.
+                Estimasi hasil model Big Data ({{ $mlMeta['model'] ?? 'LinearRegression' }} {{ $mlMeta['versi_fitur'] ?? 'v2' }}) untuk menentukan kebutuhan armada truk dan personil UPK Badan Air. Asumsi dasar 1 unit truk = 16 m³/hari, 3 personil/truk.
             </p>
         </div>
 
@@ -37,7 +37,7 @@
                     <tr>
                         <th class="p-4 font-bold">Wilayah Kota</th>
                         <th class="p-4 font-bold">Tren Prediksi</th>
-                        <th class="p-4 font-bold text-right" id="thAvg">Rata-rata (ton/hari)</th>
+                        <th class="p-4 font-bold text-right" id="thAvg">Rata-rata (m³/hari)</th>
                         <th class="p-4 font-bold text-right">Perubahan</th>
                         <th class="p-4 font-bold text-right">Kebutuhan Truk</th>
                         <th class="p-4 font-bold text-right">Petugas UPK</th>

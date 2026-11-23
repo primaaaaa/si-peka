@@ -76,7 +76,7 @@
             </div>
             
             <div class="mt-6 p-4 rounded-2xl bg-surface border border-line text-xs text-mut leading-relaxed">
-                Estimasi ritase didasarkan pada kapasitas muat bak truk konveksi 16 ton dengan kecepatan tempuh rata-rata arteri Jakarta menuju TPST Bantargebang.
+                Estimasi ritase didasarkan pada kapasitas muat bak truk konveksi 16 m³ dengan kecepatan tempuh rata-rata arteri Jakarta menuju TPST Bantargebang.
             </div>
         </div>
     </div>

@@ -25,10 +25,7 @@
                     <div>
                         <label for="lap_titik" class="block text-xs font-bold text-ink mb-1.5">Pilih Titik Lokasi / LPS</label>
                         <select id="lap_titik" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
-                            <option value="">-- Pilih Titik Kali/Sungai --</option>
-                            @foreach($sampleSpots as $spot)
-                                <option value="{{ $spot->lps }}">{{ $spot->lps }} ({{ $spot->kab }})</option>
-                            @endforeach
+                            <option value="">-- Pilih Titik Kali/Sungai (974 titik) --</option>
                         </select>
                     </div>
 

@@ -131,6 +131,21 @@
         </div>
     </div>
 
+    <!-- Kontrol Pagination Master Lokasi -->
+    <div id="adminSpotPaginationBar" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+        <span class="text-xs text-mut font-medium" id="adminSpotPaginationInfo">
+            Menampilkan {{ $sampleSpots->count() }} dari {{ $totalSpots }} titik
+        </span>
+        <div class="flex items-center gap-2">
+            <button type="button" id="btnLoadMoreAdminSpots" onclick="loadMoreAdminSpots()" class="px-4 py-2 rounded-2xl bg-panel border border-line hover:border-acc text-ink hover:text-acc font-bold text-xs transition active:scale-95 shadow-2xs">
+                Muat 24 Titik Lagi
+            </button>
+            <button type="button" id="btnShowAllAdminSpots" onclick="loadAllAdminSpots()" class="px-4 py-2 rounded-2xl bg-surface border border-line hover:border-ink text-mut hover:text-ink font-bold text-xs transition active:scale-95">
+                Tampilkan Semua
+            </button>
+        </div>
+    </div>
+
     <!-- Modal Tambah Master Lokasi -->
     <x-modal id="modalTambahLokasi" title="Tambah Data Master Lokasi Baru" maxWidth="max-w-2xl">
         <form id="formTambahLokasi" onsubmit="handleAdminTambahLokasi(event)" class="space-y-4">
