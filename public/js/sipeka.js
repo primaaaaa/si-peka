@@ -15,6 +15,7 @@ let leafletMap = null;
 let gisMarkersGroup = null;
 let gisTruckMarker = null;
 let gisTruckRaf = null;
+let gisStopMarkers = [];
 let fastApiOnline = false;
 const FASTAPI_BASE_URL = 'http://127.0.0.1:8000';
 
@@ -614,8 +615,8 @@ function setMapMode(mode) {
 
     if (btnGis && btnSch) {
         if (mode === 'gis') {
-            btnGis.className = 'px-2.5 py-1 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60';
-            btnSch.className = 'px-2.5 py-1 rounded-lg transition active:scale-95 text-mut hover:text-ink';
+            btnGis.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60';
+            btnSch.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 text-mut hover:text-ink';
             if (gisCont) gisCont.classList.remove('hidden');
             if (schCont) {
                 schCont.classList.add('hidden');
@@ -626,8 +627,8 @@ function setMapMode(mode) {
             drawGisMap();
             setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 120);
         } else {
-            btnSch.className = 'px-2.5 py-1 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60';
-            btnGis.className = 'px-2.5 py-1 rounded-lg transition active:scale-95 text-mut hover:text-ink';
+            btnSch.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60';
+            btnGis.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 text-mut hover:text-ink';
             if (gisCont) gisCont.classList.add('hidden');
             if (schCont) {
                 schCont.classList.remove('hidden');
@@ -654,6 +655,11 @@ function focusGisStop(idx) {
     if (!r || !r.stops[idx]) return;
     const stop = r.stops[idx];
     leafletMap.flyTo([stop.lat, stop.lng], 14, { duration: 0.8 });
+    if (gisStopMarkers && gisStopMarkers[idx]) {
+        setTimeout(() => {
+            gisStopMarkers[idx].openPopup();
+        }, 600);
+    }
 }
 
 // Render Leaflet GIS Real Map
@@ -716,6 +722,7 @@ function drawGisMap() {
     }).addTo(gisMarkersGroup);
 
     // Stops markers (1 to 4)
+    gisStopMarkers = [];
     r.stops.forEach((s, i) => {
         const icon = L.divIcon({
             className: 'custom-stop-marker',
@@ -730,6 +737,7 @@ function drawGisMap() {
         });
 
         const marker = L.marker([s.lat, s.lng], { icon }).addTo(gisMarkersGroup);
+        gisStopMarkers.push(marker);
         marker.bindPopup(`
             <div class="p-2 space-y-1.5 text-xs font-sans min-w-[210px]">
                 <div class="flex items-center gap-2 font-bold text-ink">

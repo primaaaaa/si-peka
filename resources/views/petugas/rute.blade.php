@@ -26,11 +26,13 @@
                     <span class="text-xs font-bold text-mut uppercase tracking-wider">Tampilan Jalur:</span>
                     <!-- Mode Switch Toggle: GIS vs Skematik -->
                     <div class="inline-flex rounded-xl bg-surface p-0.5 border border-line text-xs font-bold" id="mapModeToggle">
-                        <button type="button" id="btnModeGis" onclick="setMapMode('gis')" class="px-2.5 py-1 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60">
-                            📍 Peta GIS Real-Time
+                        <button type="button" id="btnModeGis" onclick="setMapMode('gis')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60">
+                            <svg class="w-3.5 h-3.5 text-acc" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                            <span>Peta GIS Armada</span>
                         </button>
-                        <button type="button" id="btnModeSchematic" onclick="setMapMode('schematic')" class="px-2.5 py-1 rounded-lg transition active:scale-95 text-mut hover:text-ink">
-                            📐 Skematik
+                        <button type="button" id="btnModeSchematic" onclick="setMapMode('schematic')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 text-mut hover:text-ink">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                            <span>Skematik</span>
                         </button>
                     </div>
                 </div>
