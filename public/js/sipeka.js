@@ -127,8 +127,15 @@ function go(t) {
     if (!validTabs.includes(t)) t = currentRole === 'admin' ? 'master-lokasi' : 'ringkasan';
 
     document.querySelectorAll('.view').forEach(v => {
-        v.classList.toggle('on', v.id === 'v-' + t);
+        v.classList.remove('on');
     });
+
+    const activeView = document.getElementById('v-' + t);
+    if (activeView) {
+        // Force DOM reflow so the cascading top-to-bottom animation plays fresh on every tab click
+        void activeView.offsetWidth;
+        activeView.classList.add('on');
+    }
 
     document.querySelectorAll('.navb').forEach(b => {
         b.classList.toggle('on', b.dataset.t === t);

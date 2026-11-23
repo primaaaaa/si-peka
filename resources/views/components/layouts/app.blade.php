@@ -240,20 +240,76 @@
             opacity: 1;
         }
 
-        /* Silky View Transitions */
+        /* Silky View Transitions & Cascading Motion from Top to Bottom */
         .view { display: none; }
         .view.on {
             display: block;
-            animation: viewFadeSmooth .28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        @keyframes viewFadeSmooth {
+
+        /* Cascading entrance of view children from top to bottom */
+        .view.on > * {
+            animation: cascadeSmooth .52s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .view.on > *:nth-child(1) { animation-delay: 0.02s; }
+        .view.on > *:nth-child(2) { animation-delay: 0.07s; }
+        .view.on > *:nth-child(3) { animation-delay: 0.12s; }
+        .view.on > *:nth-child(4) { animation-delay: 0.18s; }
+        .view.on > *:nth-child(5) { animation-delay: 0.24s; }
+        .view.on > *:nth-child(n+6) { animation-delay: 0.30s; }
+
+        @keyframes cascadeSmooth {
+            0% {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Staggered Cards Entry inside Grids */
+        .view.on .spot-card,
+        .view.on .grid > .card-lift {
+            animation: cardStaggerIn .48s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .view.on .spot-card:nth-child(1), .view.on .grid > .card-lift:nth-child(1) { animation-delay: 0.08s; }
+        .view.on .spot-card:nth-child(2), .view.on .grid > .card-lift:nth-child(2) { animation-delay: 0.13s; }
+        .view.on .spot-card:nth-child(3), .view.on .grid > .card-lift:nth-child(3) { animation-delay: 0.18s; }
+        .view.on .spot-card:nth-child(4), .view.on .grid > .card-lift:nth-child(4) { animation-delay: 0.23s; }
+        .view.on .spot-card:nth-child(5), .view.on .grid > .card-lift:nth-child(5) { animation-delay: 0.28s; }
+        .view.on .spot-card:nth-child(n+6), .view.on .grid > .card-lift:nth-child(n+6) { animation-delay: 0.33s; }
+
+        @keyframes cardStaggerIn {
+            0% {
+                opacity: 0;
+                transform: translateY(12px) scale(0.985);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* Staggered Table Rows Entry */
+        .view.on tbody tr {
+            animation: trCascade .4s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .view.on tbody tr:nth-child(1) { animation-delay: 0.10s; }
+        .view.on tbody tr:nth-child(2) { animation-delay: 0.14s; }
+        .view.on tbody tr:nth-child(3) { animation-delay: 0.18s; }
+        .view.on tbody tr:nth-child(4) { animation-delay: 0.22s; }
+        .view.on tbody tr:nth-child(5) { animation-delay: 0.26s; }
+        .view.on tbody tr:nth-child(n+6) { animation-delay: 0.30s; }
+
+        @keyframes trCascade {
             0% {
                 opacity: 0;
                 transform: translateY(8px);
             }
             100% {
                 opacity: 1;
-                transform: none;
+                transform: translateY(0);
             }
         }
 
