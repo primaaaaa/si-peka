@@ -3,7 +3,7 @@
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div class="max-w-2xl">
             <div class="flex items-center gap-2 mb-2">
-                <span class="text-[11px] font-bold text-acc px-2 py-0.5 rounded-md bg-acc/10 border border-acc/20 uppercase tracking-wide">
+                <span class="text-[11px] font-bold text-acc px-2.5 py-0.5 rounded-lg bg-acc/10 border border-acc/20 tracking-normal">
                     Panel Administrator
                 </span>
             </div>

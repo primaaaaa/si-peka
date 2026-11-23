@@ -4,8 +4,8 @@
     <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div class="max-w-2xl">
             <div class="flex items-center gap-2 mb-2">
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 uppercase tracking-wide">
-                    Live Operational Dashboard
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 tracking-normal">
+                    Ringkasan Operasional
                 </span>
                 <span class="text-xs text-mut" id="heroDate"></span>
             </div>

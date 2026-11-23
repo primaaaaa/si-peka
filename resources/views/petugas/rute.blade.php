@@ -2,10 +2,10 @@
 <section id="v-rute" class="view space-y-6">
     <div class="max-w-2xl">
         <div class="flex items-center gap-2 mb-2">
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 uppercase tracking-wide">
-                Logistik & Disposisi
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 tracking-normal">
+                Rute Armada Pengangkutan
             </span>
-            <span class="text-xs text-mut">Jalur Armada DKI Jakarta</span>
+            <span class="text-xs text-mut">Tujuan TPST Bantargebang</span>
         </div>
         <h1 class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl leading-tight text-ink tracking-tight">
             Rute Pengangkutan Armada ke TPST Bantargebang
