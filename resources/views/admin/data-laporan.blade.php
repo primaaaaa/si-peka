@@ -76,21 +76,21 @@
         <form id="formAdminEditLaporan" onsubmit="handleAdminUpdateLaporan(event)" class="space-y-4">
             <input type="hidden" id="adm_edit_lap_id">
             <div>
-                <label class="block text-xs font-bold text-ink mb-1.5">Titik Lokasi</label>
+                <label for="adm_edit_lap_titik" class="block text-xs font-bold text-ink mb-1.5">Titik Lokasi</label>
                 <input type="text" id="adm_edit_lap_titik" readonly class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface/60 border border-line text-mut font-semibold">
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-bold text-ink mb-1.5">Koreksi Volume (Ton)</label>
-                    <input type="number" step="0.1" id="adm_edit_lap_tonase" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none num">
+                    <label for="adm_edit_lap_tonase" class="block text-xs font-bold text-ink mb-1.5">Koreksi Volume (Ton)</label>
+                    <input type="number" step="0.1" id="adm_edit_lap_tonase" placeholder="15.5" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none num placeholder:text-mut/50">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-ink mb-1.5">Koreksi Ritase</label>
-                    <input type="number" id="adm_edit_lap_ritase" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none num">
+                    <label for="adm_edit_lap_ritase" class="block text-xs font-bold text-ink mb-1.5">Koreksi Ritase</label>
+                    <input type="number" id="adm_edit_lap_ritase" placeholder="2" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none num placeholder:text-mut/50">
                 </div>
             </div>
             <div>
-                <label class="block text-xs font-bold text-ink mb-1.5">Status Validasi Laporan</label>
+                <label for="adm_edit_lap_status" class="block text-xs font-bold text-ink mb-1.5">Status Validasi Laporan</label>
                 <select id="adm_edit_lap_status" class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none font-bold">
                     <option value="Terverifikasi">Terverifikasi</option>
                     <option value="Pending">Pending / Tinjau Ulang</option>
@@ -98,8 +98,8 @@
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-bold text-ink mb-1.5">Catatan Lapangan & Koreksi</label>
-                <textarea id="adm_edit_lap_catatan" rows="3" class="w-full px-3.5 py-2 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none resize-none"></textarea>
+                <label for="adm_edit_lap_catatan" class="block text-xs font-bold text-ink mb-1.5">Catatan Lapangan & Koreksi</label>
+                <textarea id="adm_edit_lap_catatan" rows="3" placeholder="Tambahkan catatan koreksi atau catatan observasi..." class="w-full px-3.5 py-2 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none resize-none"></textarea>
             </div>
             <div class="flex justify-end gap-2 pt-3 border-t border-line">
                 <button type="button" onclick="closeModal('modalAdminEditLaporan')" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-mut hover:text-ink">
