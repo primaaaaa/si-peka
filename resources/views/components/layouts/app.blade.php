@@ -171,30 +171,32 @@
         }
         .blob { display: none; }
 
-        /* Official SiPeka Squircle Logo with Smooth Water Wave */
+        /* Official SiPeka Interactive Smooth Animated Logo */
         .logo-sipeka {
-            width: 38px;
-            height: 38px;
-            border-radius: 12px;
-            background: linear-gradient(135deg, #FB923C, #EA580C);
-            position: relative;
-            overflow: hidden;
             display: inline-block;
             flex-shrink: 0;
-            box-shadow: 0 4px 14px -2px rgba(234, 88, 12, 0.45);
+            animation: sipekaFloat 3.8s ease-in-out infinite alternate;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease;
+            will-change: transform;
+            cursor: pointer;
         }
-        .logo-sipeka svg {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
+        .logo-sipeka:hover {
+            transform: scale(1.1) rotate(-3deg);
+            filter: drop-shadow(0 6px 18px rgba(234, 88, 12, 0.45));
         }
-        .logo-sipeka .wave-flow {
-            animation: waveFlow 3.5s linear infinite;
-        }
-        @keyframes waveFlow {
-            from { transform: translateX(0); }
-            to { transform: translateX(-50px); }
+        @keyframes sipekaFloat {
+            0% {
+                transform: translateY(0px) rotate(0deg);
+                filter: drop-shadow(0 2px 6px rgba(234, 88, 12, 0.22));
+            }
+            50% {
+                transform: translateY(-4px) rotate(1.5deg);
+                filter: drop-shadow(0 8px 16px rgba(234, 88, 12, 0.38));
+            }
+            100% {
+                transform: translateY(1.5px) rotate(-1deg);
+                filter: drop-shadow(0 3px 8px rgba(234, 88, 12, 0.26));
+            }
         }
 
         /* Crisp lightweight panel & card surfaces (avoids 30x backdrop-filter lag) */

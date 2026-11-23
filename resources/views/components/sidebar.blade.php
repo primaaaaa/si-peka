@@ -4,7 +4,7 @@
         <!-- Logo & Brand Header -->
         <div class="flex items-center justify-between mb-6 pb-4 border-b border-line">
             <div class="flex items-center gap-3">
-                <img src="{{ asset('img/logo-sipeka.png') }}" alt="SiPeka Logo" class="w-10 h-10 rounded-2xl object-contain shrink-0 shadow-sm">
+                <img src="{{ asset('img/logo-sipeka.png') }}" alt="SiPeka Logo" class="logo-sipeka w-10 h-10 rounded-2xl object-contain shrink-0">
                 <div>
                     <div class="font-head font-extrabold text-xl tracking-tight leading-none text-ink">
                         SiPeka

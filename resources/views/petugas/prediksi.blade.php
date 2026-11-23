@@ -15,15 +15,15 @@
             </p>
         </div>
 
-        <!-- Filter Rentang Waktu -->
-        <div class="inline-flex p-1 rounded-2xl bg-panel border border-line select-none self-start md:self-auto shadow-2xs" role="group" aria-label="Pilih Rentang Waktu">
-            <button type="button" onclick="setTimeframe('daily')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition on active:scale-95" data-tf="daily">
+        <!-- Filter Rentang Waktu (Horisontal Rapi & Aktif) -->
+        <div class="inline-flex items-center gap-1 p-1 rounded-2xl bg-surface border border-line select-none self-start md:self-auto shadow-2xs overflow-x-auto max-w-full" role="group" aria-label="Pilih Rentang Waktu">
+            <button type="button" onclick="setTimeframe('daily')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap active:scale-95 bg-acc text-white shadow-xs" data-tf="daily">
                 Harian (7 Hari)
             </button>
-            <button type="button" onclick="setTimeframe('weekly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition active:scale-95" data-tf="weekly">
+            <button type="button" onclick="setTimeframe('weekly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap active:scale-95 text-mut hover:text-ink" data-tf="weekly">
                 Mingguan (4 Pekan)
             </button>
-            <button type="button" onclick="setTimeframe('monthly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition active:scale-95" data-tf="monthly">
+            <button type="button" onclick="setTimeframe('monthly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap active:scale-95 text-mut hover:text-ink" data-tf="monthly">
                 Bulanan (6 Bulan)
             </button>
         </div>

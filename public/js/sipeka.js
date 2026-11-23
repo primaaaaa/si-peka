@@ -529,7 +529,9 @@ function setTimeframe(tf) {
         btn.classList.toggle('on', active);
         btn.classList.toggle('bg-acc', active);
         btn.classList.toggle('text-white', active);
-        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('shadow-xs', active);
+        btn.classList.toggle('text-mut', !active);
+        btn.classList.toggle('hover:text-ink', !active);
     });
 
     const thAvg = document.getElementById('thAvg');
@@ -1637,19 +1639,21 @@ function handleSimpanLaporan(e) {
         newRow.className = 'row-hover border-b border-line last:border-0 bg-acc/[0.08] transition-all animate-card-spawn';
         newRow.id = `row-laporan-${id}`;
         newRow.innerHTML = `
-            <td class="p-3.5">
-                <div class="font-bold text-ink line-clamp-1">${titik}</div>
+            <td class="py-3 px-3">
+                <div class="font-bold text-ink line-clamp-1 text-xs sm:text-sm">${titik}</div>
                 <div class="text-[11px] text-mut">${nowStr} · Terkirim Baru</div>
             </td>
-            <td class="p-3.5 text-xs text-ink font-medium">${petugas}</td>
-            <td class="p-3.5 text-right font-extrabold text-ink num">${tonase} ton</td>
-            <td class="p-3.5 text-right num text-mut">${ritase} rit</td>
-            <td class="p-3.5">
+            <td class="py-3 px-2 text-xs text-ink font-medium hidden sm:table-cell whitespace-nowrap">${petugas}</td>
+            <td class="py-3 px-2 whitespace-nowrap text-right sm:text-left">
+                <div class="font-extrabold text-ink num text-xs sm:text-sm">${tonase} ton</div>
+                <div class="text-[11px] text-mut num font-medium">${ritase} rit</div>
+            </td>
+            <td class="py-3 px-2 whitespace-nowrap">
                 <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-blue-500/15 text-blue-600 border-blue-500/20">
                     <i class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></i> Pending
                 </span>
             </td>
-            <td class="p-3.5 text-right whitespace-nowrap">
+            <td class="py-3 px-2 text-right whitespace-nowrap">
                 <button type="button"
                     onclick="triggerEditLaporan(this)"
                     data-id="${id}"
@@ -1657,12 +1661,12 @@ function handleSimpanLaporan(e) {
                     data-tonase="${tonase}"
                     data-ritase="${ritase}"
                     data-catatan="${catatan.replace(/"/g, '&quot;')}"
-                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs mr-1">
+                    class="px-2.5 py-1 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs">
                     Edit
                 </button>
                 <button type="button"
                     onclick="hapusLaporanPetugas(${id})"
-                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
+                    class="ml-1 px-2.5 py-1 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
                     Hapus
                 </button>
             </td>
@@ -1721,8 +1725,12 @@ function handleUpdateLaporan(e) {
 
     const row = document.getElementById(`row-laporan-${id}`);
     if (row) {
-        if (row.children[2]) row.children[2].textContent = `${tonase} ton`;
-        if (row.children[3]) row.children[3].textContent = `${ritase} rit`;
+        if (row.children[2]) {
+            row.children[2].innerHTML = `
+                <div class="font-extrabold text-ink num text-xs sm:text-sm">${tonase} ton</div>
+                <div class="text-[11px] text-mut num font-medium">${ritase} rit</div>
+            `;
+        }
 
         // Update dataset on button
         const btn = row.querySelector('button[onclick*="triggerEditLaporan"]');

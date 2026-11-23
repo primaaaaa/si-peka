@@ -14,9 +14,9 @@
         </p>
     </div>
 
-    <div class="grid lg:grid-cols-3 gap-6">
+    <div class="grid lg:grid-cols-12 gap-6">
         <!-- Form Input Laporan Lapangan -->
-        <div class="lg:col-span-1 rounded-3xl bg-panel border border-line p-5 sm:p-7 shadow-subtle flex flex-col justify-between">
+        <div class="lg:col-span-5 xl:col-span-4 rounded-3xl bg-panel border border-line p-5 sm:p-6 shadow-subtle flex flex-col justify-between">
             <div>
                 <h2 class="font-head font-extrabold text-lg text-ink mb-1">Form Input Laporan</h2>
                 <p class="text-xs text-mut mb-5">Masukkan data hasil observasi dan penimbangan ritase.</p>
@@ -69,7 +69,7 @@
         </div>
 
         <!-- Tabel Riwayat Laporan Petugas -->
-        <div class="lg:col-span-2 rounded-3xl bg-panel border border-line p-5 sm:p-7 shadow-subtle flex flex-col justify-between">
+        <div class="lg:col-span-7 xl:col-span-8 rounded-3xl bg-panel border border-line p-4 sm:p-6 shadow-subtle flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-center justify-between mb-4 pb-3 border-b border-line">
                     <div>
@@ -82,33 +82,34 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm min-w-[560px]">
+                    <table class="w-full text-xs sm:text-sm">
                         <thead class="text-left text-mut text-xs border-b border-line bg-surface/50">
                             <tr>
-                                <th class="p-3.5 font-bold">Titik Lokasi</th>
-                                <th class="p-3.5 font-bold">Petugas</th>
-                                <th class="p-3.5 font-bold text-right">Volume</th>
-                                <th class="p-3.5 font-bold text-right">Ritase</th>
-                                <th class="p-3.5 font-bold">Status</th>
-                                <th class="p-3.5 font-bold text-right">Aksi</th>
+                                <th class="py-3 px-3 font-bold">Titik Lokasi</th>
+                                <th class="py-3 px-2 font-bold hidden sm:table-cell">Petugas</th>
+                                <th class="py-3 px-2 font-bold text-right sm:text-left">Muatan</th>
+                                <th class="py-3 px-2 font-bold">Status</th>
+                                <th class="py-3 px-2 font-bold text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="tbodyLaporanPetugas">
                             @foreach($sampleReports as $rep)
                                 <tr class="row-hover border-b border-line last:border-0" id="row-laporan-{{ $rep['id'] }}">
-                                    <td class="p-3.5">
-                                        <div class="font-bold text-ink line-clamp-1">{{ $rep['spot_name'] }}</div>
+                                    <td class="py-3 px-3">
+                                        <div class="font-bold text-ink line-clamp-1 text-xs sm:text-sm">{{ $rep['spot_name'] }}</div>
                                         <div class="text-[11px] text-mut">{{ $rep['waktu'] }} · {{ $rep['wilayah'] }}</div>
                                     </td>
-                                    <td class="p-3.5 text-xs text-ink font-medium">{{ $rep['petugas'] }}</td>
-                                    <td class="p-3.5 text-right font-extrabold text-ink num">{{ $rep['volume_ton'] }} ton</td>
-                                    <td class="p-3.5 text-right num text-mut">{{ $rep['ritase'] }} rit</td>
-                                    <td class="p-3.5">
+                                    <td class="py-3 px-2 text-xs text-ink font-medium hidden sm:table-cell whitespace-nowrap">{{ $rep['petugas'] }}</td>
+                                    <td class="py-3 px-2 whitespace-nowrap text-right sm:text-left">
+                                        <div class="font-extrabold text-ink num text-xs sm:text-sm">{{ $rep['volume_ton'] }} ton</div>
+                                        <div class="text-[11px] text-mut num font-medium">{{ $rep['ritase'] }} rit</div>
+                                    </td>
+                                    <td class="py-3 px-2 whitespace-nowrap">
                                         <x-badge :variant="strtolower($rep['status']) === 'siaga' ? 'siaga' : (strtolower($rep['status']) === 'pending' ? 'pending' : 'terverifikasi')">
                                             {{ $rep['status'] }}
                                         </x-badge>
                                     </td>
-                                    <td class="p-3.5 text-right whitespace-nowrap">
+                                    <td class="py-3 px-2 text-right whitespace-nowrap">
                                         <!-- Tombol Edit Laporan -->
                                         <button type="button"
                                             onclick="triggerEditLaporan(this)"
@@ -117,13 +118,13 @@
                                             data-tonase="{{ $rep['volume_ton'] }}"
                                             data-ritase="{{ $rep['ritase'] }}"
                                             data-catatan="{{ htmlspecialchars($rep['catatan'], ENT_QUOTES) }}"
-                                            class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs mr-1">
+                                            class="px-2.5 py-1 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs">
                                             Edit
                                         </button>
                                         <!-- Tombol Hapus Laporan -->
                                         <button type="button"
                                             onclick="hapusLaporanPetugas('{{ $rep['id'] }}')"
-                                            class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
+                                            class="ml-1 px-2.5 py-1 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
                                             Hapus
                                         </button>
                                     </td>
@@ -160,14 +161,14 @@
                 </div>
             </div>
             <div>
-                <label class="block text-xs font-bold text-ink mb-1.5">Catatan Tambahan</label>
+                <label class="block text-xs font-bold text-ink mb-1.5">Catatan Lapangan Tambahan</label>
                 <textarea id="edit_lap_catatan" rows="3" class="w-full px-3.5 py-2 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none resize-none"></textarea>
             </div>
-            <div class="flex justify-end gap-2 pt-3 border-t border-line">
-                <button type="button" onclick="closeModal('modalEditLaporan')" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-mut hover:text-ink">
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-line">
+                <button type="button" onclick="closeModal('modalEditLaporan')" class="px-4 py-2 text-xs font-bold text-mut hover:text-ink transition">
                     Batal
                 </button>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-acc text-white font-bold text-xs shadow-sm shadow-acc/20 active:scale-95">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-acc text-white text-xs font-bold hover:bg-acc/90 transition shadow-xs">
                     Simpan Perubahan
                 </button>
             </div>
