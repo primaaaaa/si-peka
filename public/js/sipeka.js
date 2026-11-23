@@ -1684,3 +1684,13 @@ document.addEventListener('DOMContentLoaded', () => {
     restoreLocalMasterSpots();
     restoreLocalPetugas();
 });
+
+// Ambient Radial Glow on Cards following cursor (from reference HTML)
+document.addEventListener('pointermove', e => {
+    const p = e.target.closest && e.target.closest('.panel, .card-lift, .spot-card');
+    if (p) {
+        const r = p.getBoundingClientRect();
+        p.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        p.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    }
+}, { passive: true });

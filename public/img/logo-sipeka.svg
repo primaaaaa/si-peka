@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+    <defs>
+        <linearGradient id="sipekaOrange" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FB923C"/>
+            <stop offset="100%" stop-color="#EA580C"/>
+        </linearGradient>
+    </defs>
+    <!-- Squircle container with soft rounded corners matching SiPeka logo -->
+    <rect width="100" height="100" rx="28" fill="url(#sipekaOrange)"/>
+    <!-- Organic river wave silhouette -->
+    <path d="M0 54 C13 62, 24 46, 37.5 54 C51 62, 62 46, 75.5 54 C88 61, 95 55, 100 54 V100 H0 Z" fill="#FFFFFF"/>
+</svg>

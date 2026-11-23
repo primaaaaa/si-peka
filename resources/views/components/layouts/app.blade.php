@@ -6,10 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Sistem Informasi Prediksi Pengangkutan Sampah Badan Air di Wilayah DKI Jakarta">
 
-    <!-- Fonts: Plus Jakarta Sans (Clean, Unified, Modern Enterprise Typography) -->
+    <!-- Favicon: Official SiPeka Squircle Logo -->
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+
+    <!-- Fonts: Plus Jakarta Sans (Clean, Modern, Humanist Enterprise & SaaS Typography) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600;1,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600;1,700&display=swap" rel="stylesheet">
 
     <!-- Tailwind CSS (CDN with comprehensive modern token config) -->
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -25,6 +28,7 @@
                         mut: 'var(--mut)',
                         line: 'var(--line)',
                         acc: 'var(--acc)',
+                        sun: 'var(--sun)',
                         grn: 'var(--grn)',
                         surface: 'var(--surface)',
                     },
@@ -43,17 +47,18 @@
 
     <style>
         :root {
-            --bg: #F8FAF8;
-            --panel: #FFFFFF;
-            --surface: #F0F4F1;
-            --ink: #0F1715;
-            --mut: #596B64;
-            --line: #E2E8E4;
-            --acc: #EA580C;
-            --acc-soft: rgba(234, 88, 12, 0.12);
-            --grn: #059669;
-            --grn-soft: rgba(5, 150, 105, 0.12);
-            --band: rgba(234, 88, 12, 0.13);
+            --bg: #EDF1EC;
+            --panel: #FBFCFA;
+            --surface: #E3EAE4;
+            --ink: #14211C;
+            --mut: #5E6D66;
+            --line: #D6DFD8;
+            --acc: #E8590C;
+            --sun: #E8590C;
+            --grn: #1F6F54;
+            --acc-soft: rgba(232, 89, 12, 0.12);
+            --grn-soft: rgba(31, 111, 84, 0.12);
+            --band: rgba(232, 89, 12, 0.14);
             color-scheme: light;
             box-sizing: border-box;
             padding-top: env(safe-area-inset-top, 0px);
@@ -61,33 +66,35 @@
 
         @media (prefers-color-scheme: dark) {
             :root:not([data-theme="light"]) {
-                --bg: #0B110F;
-                --panel: #131C18;
-                --surface: #1B2621;
-                --ink: #F0F5F2;
-                --mut: #8E9F97;
-                --line: #22312A;
-                --acc: #FB923C;
-                --acc-soft: rgba(251, 146, 60, 0.15);
-                --grn: #34D399;
-                --grn-soft: rgba(52, 211, 153, 0.15);
-                --band: rgba(251, 146, 60, 0.18);
+                --bg: #0F1714;
+                --panel: #16211D;
+                --surface: #1E2D27;
+                --ink: #E7EFEA;
+                --mut: #93A59C;
+                --line: #26362F;
+                --acc: #FF8A4C;
+                --sun: #FF8A4C;
+                --grn: #4FB38A;
+                --acc-soft: rgba(255, 138, 76, 0.15);
+                --grn-soft: rgba(79, 179, 138, 0.15);
+                --band: rgba(255, 138, 76, 0.16);
                 color-scheme: dark;
             }
         }
 
         :root[data-theme="dark"] {
-            --bg: #0B110F;
-            --panel: #131C18;
-            --surface: #1B2621;
-            --ink: #F0F5F2;
-            --mut: #8E9F97;
-            --line: #22312A;
-            --acc: #FB923C;
-            --acc-soft: rgba(251, 146, 60, 0.15);
-            --grn: #34D399;
-            --grn-soft: rgba(52, 211, 153, 0.15);
-            --band: rgba(251, 146, 60, 0.18);
+            --bg: #0F1714;
+            --panel: #16211D;
+            --surface: #1E2D27;
+            --ink: #E7EFEA;
+            --mut: #93A59C;
+            --line: #26362F;
+            --acc: #FF8A4C;
+            --sun: #FF8A4C;
+            --grn: #4FB38A;
+            --acc-soft: rgba(255, 138, 76, 0.15);
+            --grn-soft: rgba(79, 179, 138, 0.15);
+            --band: rgba(255, 138, 76, 0.16);
             color-scheme: dark;
         }
 
@@ -101,22 +108,24 @@
         body {
             background: var(--bg);
             color: var(--ink);
-            font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             min-height: 100vh;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
             text-rendering: optimizeLegibility;
             overflow-x: hidden;
-            letter-spacing: -0.006em;
+            letter-spacing: -0.011em;
+            transition: background .4s, color .4s;
         }
 
         h1, h2, h3, h4, h5, h6, .font-head {
-            font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            letter-spacing: -0.022em;
+            font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            letter-spacing: -0.024em;
+            font-weight: 800;
         }
 
         .tracking-tight {
-            letter-spacing: -0.022em;
+            letter-spacing: -0.024em;
         }
 
         /* Modern subtle scrollbar */
@@ -137,16 +146,110 @@
 
         .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
 
+        /* Ambient Floating Background Blobs (From Reference HTML) */
+        .bgfx {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            animation: float 24s ease-in-out infinite alternate;
+        }
+        .b1 {
+            width: 48vw;
+            height: 48vw;
+            left: -10vw;
+            top: -12vw;
+            background: var(--grn);
+            opacity: 0.17;
+        }
+        .b2 {
+            width: 42vw;
+            height: 42vw;
+            right: -8vw;
+            top: 25vh;
+            background: var(--sun);
+            opacity: 0.14;
+            animation-duration: 30s;
+        }
+        .b3 {
+            width: 38vw;
+            height: 38vw;
+            left: 28vw;
+            bottom: -14vw;
+            background: #3aa8c8;
+            opacity: 0.14;
+            animation-duration: 36s;
+        }
+        @keyframes float {
+            to {
+                transform: translate(8vw, 6vh) scale(1.18);
+            }
+        }
+
+        /* Official SiPeka Squircle Logo with Smooth Water Wave */
+        .logo-sipeka {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #FB923C, #EA580C);
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            flex-shrink: 0;
+            box-shadow: 0 4px 14px -2px rgba(234, 88, 12, 0.45);
+        }
+        .logo-sipeka svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .logo-sipeka .wave-flow {
+            animation: waveFlow 3.5s linear infinite;
+        }
+        @keyframes waveFlow {
+            from { transform: translateX(0); }
+            to { transform: translateX(-50px); }
+        }
+
+        /* Ambient Panel & Card Hover Glow */
+        .panel, .card-lift {
+            position: relative;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--line);
+        }
+        .panel::after, .card-lift::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .35s ease;
+            background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--sun) 14%, transparent), transparent 65%);
+        }
+        .panel:hover::after, .card-lift:hover::after {
+            opacity: 1;
+        }
+
         /* Silky View Transitions */
         .view { display: none; }
         .view.on {
             display: block;
-            animation: viewFadeSmooth .25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: viewFadeSmooth .28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         @keyframes viewFadeSmooth {
             0% {
                 opacity: 0;
-                transform: translateY(5px);
+                transform: translateY(8px);
             }
             100% {
                 opacity: 1;
@@ -162,9 +265,23 @@
         button:not(:disabled):active, 
         .btn-tactile:active,
         .chip:active,
-        .navb:active {
-            transform: scale(0.965);
+        .navb:active,
+        .bn:active {
+            transform: scale(0.96);
             transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .bn {
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .bn.on {
+            color: var(--acc);
+        }
+        .bn svg {
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .bn.on svg {
+            transform: translateY(-2px) scale(1.12);
         }
 
         .card-lift {
@@ -301,6 +418,13 @@
     </style>
 </head>
 <body class="flex flex-col min-h-screen selection:bg-acc selection:text-white">
+    <!-- Ambient Floating Background Blobs (Reference HTML .bgfx) -->
+    <div class="bgfx" aria-hidden="true">
+        <i class="blob b1"></i>
+        <i class="blob b2"></i>
+        <i class="blob b3"></i>
+    </div>
+
     <!-- Desktop Sidebar Component -->
     @include('components.sidebar')
 

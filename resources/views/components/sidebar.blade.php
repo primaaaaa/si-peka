@@ -1,14 +1,23 @@
 <!-- Sidebar desktop -->
-<aside class="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col justify-between p-5 border-r border-line bg-panel z-30 select-none shadow-sm">
+<aside class="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col justify-between p-5 border-r border-line z-30 select-none shadow-sm" style="background:color-mix(in srgb,var(--panel) 86%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)">
     <div>
         <!-- Logo & Brand Header -->
         <div class="flex items-center justify-between mb-6 pb-4 border-b border-line">
             <div class="flex items-center gap-3">
-                <div class="relative w-9 h-9 rounded-xl bg-gradient-to-br from-acc to-amber-600 flex items-center justify-center text-white shadow-md shadow-acc/25 shrink-0">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                <span class="logo-sipeka">
+                    <svg viewBox="0 0 100 100" fill="none" preserveAspectRatio="none">
+                        <rect width="100" height="100" rx="28" fill="url(#sipekaGradSide)"/>
+                        <defs>
+                            <linearGradient id="sipekaGradSide" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#FB923C"/>
+                                <stop offset="100%" stop-color="#EA580C"/>
+                            </linearGradient>
+                        </defs>
+                        <g class="wave-flow">
+                            <path d="M0 54 C12.5 62, 22.5 46, 35 54 C47.5 62, 57.5 46, 70 54 C82.5 62, 92.5 46, 105 54 C117.5 62, 127.5 46, 140 54 C152.5 62, 162.5 46, 175 54 V100 H0 Z" fill="#FFFFFF"/>
+                        </g>
                     </svg>
-                </div>
+                </span>
                 <div>
                     <div class="font-head font-extrabold text-xl tracking-tight leading-none text-ink flex items-center gap-1.5">
                         SiPeka
