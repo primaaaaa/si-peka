@@ -1,12 +1,7 @@
 <!-- ============ VIEW: PREDIKSI SAMPAH ============ -->
 <section id="v-prediksi" class="view space-y-6">
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div class="max-w-2xl">
-            <div class="flex items-center gap-2 mb-2">
-                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-acc/10 text-acc border border-acc/20 tracking-normal">
-                    Estimasi Kebutuhan Armada
-                </span>
-            </div>
             <h1 class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl leading-tight text-ink tracking-tight">
                 Prediksi Volume Sampah & Alokasi Armada
             </h1>
@@ -15,17 +10,19 @@
             </p>
         </div>
 
-        <!-- Filter Rentang Waktu (Horisontal Rapi & Aktif) -->
-        <div class="inline-flex items-center gap-1 p-1 rounded-2xl bg-surface border border-line select-none self-start md:self-auto shadow-2xs overflow-x-auto max-w-full" role="group" aria-label="Pilih Rentang Waktu">
-            <button type="button" onclick="setTimeframe('daily')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap active:scale-95 bg-acc text-white shadow-xs" data-tf="daily">
-                Harian (7 Hari)
-            </button>
-            <button type="button" onclick="setTimeframe('weekly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap active:scale-95 text-mut hover:text-ink" data-tf="weekly">
-                Mingguan (4 Pekan)
-            </button>
-            <button type="button" onclick="setTimeframe('monthly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap active:scale-95 text-mut hover:text-ink" data-tf="monthly">
-                Bulanan (6 Bulan)
-            </button>
+        <!-- Filter Rentang Waktu (Berurut Sejajar Kiri ke Kanan, Bersih Tanpa Scrollbar Geser) -->
+        <div class="shrink-0 self-start lg:self-auto">
+            <div class="inline-flex items-center gap-1 p-1 rounded-2xl bg-surface border border-line select-none shadow-2xs" role="group" aria-label="Pilih Rentang Waktu">
+                <button type="button" onclick="setTimeframe('daily')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap active:scale-95 bg-acc text-white shadow-xs" data-tf="daily">
+                    Harian (7 Hari)
+                </button>
+                <button type="button" onclick="setTimeframe('weekly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap active:scale-95 text-mut hover:text-ink" data-tf="weekly">
+                    Mingguan (4 Pekan)
+                </button>
+                <button type="button" onclick="setTimeframe('monthly')" class="tf-btn px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap active:scale-95 text-mut hover:text-ink" data-tf="monthly">
+                    Bulanan (6 Bulan)
+                </button>
+            </div>
         </div>
     </div>
 

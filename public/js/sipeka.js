@@ -1431,7 +1431,7 @@ function filterByWilayah(wil) {
     spotVisibleLimit = SPOT_PAGE_STEP;
     document.querySelectorAll('.spot-filter-chip').forEach(c => {
         const active = c.dataset.wil === wil;
-        c.className = `spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${active ? 'bg-acc text-white border border-acc shadow-2xs' : 'bg-surface text-mut border border-line hover:border-ink'}`;
+        c.className = `spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 whitespace-nowrap ${active ? 'bg-acc text-white border border-acc shadow-2xs' : 'bg-surface text-mut border border-line hover:border-ink'}`;
     });
     ensureAllSpotsLoaded().then(() => renderSpotCardsPage());
 }
