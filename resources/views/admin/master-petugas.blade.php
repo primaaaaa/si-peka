@@ -21,6 +21,22 @@
         </button>
     </div>
 
+    <!-- Search & Filter Bar Petugas -->
+    <div class="p-4 rounded-3xl bg-panel border border-line shadow-subtle flex flex-col sm:flex-row gap-3 items-center justify-between">
+        <div class="relative w-full sm:w-80">
+            <svg class="absolute left-3.5 top-3.5 w-4 h-4 text-mut" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="adminSearchPetugas" oninput="adminFilterPetugas()" placeholder="Cari nama, posko, atau tugas..." class="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink placeholder:text-mut focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+        </div>
+        <div class="text-xs text-mut flex items-center gap-2 w-full sm:w-auto justify-end">
+            <span class="font-bold">Status:</span>
+            <select id="adminStatusPetugasFilter" onchange="adminFilterPetugas()" class="px-3.5 py-2 rounded-2xl bg-surface border border-line text-ink text-xs focus:border-acc font-bold outline-none cursor-pointer">
+                <option value="">Semua Status</option>
+                <option value="aktif">Aktif</option>
+                <option value="standby">Standby</option>
+            </select>
+        </div>
+    </div>
+
     <!-- Tabel Master Petugas -->
     <div class="rounded-3xl bg-panel border border-line overflow-hidden shadow-subtle">
         <div class="overflow-x-auto">
@@ -38,7 +54,10 @@
                 </thead>
                 <tbody id="tbodyAdminPetugas">
                     @foreach($samplePetugas as $p)
-                        <tr class="row-hover border-b border-line last:border-0" id="row-petugas-{{ $p['id'] }}">
+                        <tr class="admin-petugas-row row-hover border-b border-line last:border-0"
+                            id="row-petugas-{{ $p['id'] }}"
+                            data-search="{{ strtolower($p['nama']) }} {{ strtolower($p['posko']) }} {{ strtolower($p['wilayah']) }} {{ strtolower($p['tugas_aktif']) }}"
+                            data-status="{{ strtolower($p['status']) }}">
                             <td class="p-4 font-mono text-xs text-mut font-bold">{{ $p['id'] }}</td>
                             <td class="p-4 font-bold text-ink flex items-center gap-3">
                                 <div class="w-8 h-8 rounded-full bg-surface border border-line flex items-center justify-center text-xs font-bold text-ink shadow-2xs">

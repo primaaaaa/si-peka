@@ -111,7 +111,7 @@
                                             {{ $rep['status'] }}
                                         </x-badge>
                                     </td>
-                                    <td class="p-3.5 text-right">
+                                    <td class="p-3.5 text-right whitespace-nowrap">
                                         <!-- Tombol Edit Laporan -->
                                         <button type="button"
                                             onclick="triggerEditLaporan(this)"
@@ -120,8 +120,14 @@
                                             data-tonase="{{ $rep['volume_ton'] }}"
                                             data-ritase="{{ $rep['ritase'] }}"
                                             data-catatan="{{ htmlspecialchars($rep['catatan'], ENT_QUOTES) }}"
-                                            class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs">
+                                            class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs mr-1">
                                             Edit
+                                        </button>
+                                        <!-- Tombol Hapus Laporan -->
+                                        <button type="button"
+                                            onclick="hapusLaporanPetugas('{{ $rep['id'] }}')"
+                                            class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
+                                            Hapus
                                         </button>
                                     </td>
                                 </tr>
