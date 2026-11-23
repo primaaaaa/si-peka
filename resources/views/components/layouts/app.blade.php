@@ -8,7 +8,7 @@
     <meta name="color-scheme" content="light">
 
     <!-- Favicon: Official SiPeka Squircle Logo -->
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
 
     <!-- Fonts: Plus Jakarta Sans (Clean, Modern, Humanist Enterprise & SaaS Typography) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

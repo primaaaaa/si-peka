@@ -4,20 +4,7 @@
         <!-- Logo & Brand Header -->
         <div class="flex items-center justify-between mb-6 pb-4 border-b border-line">
             <div class="flex items-center gap-3">
-                <span class="logo-sipeka">
-                    <svg viewBox="0 0 100 100" fill="none" preserveAspectRatio="none">
-                        <rect width="100" height="100" rx="28" fill="url(#sipekaGradSide)"/>
-                        <defs>
-                            <linearGradient id="sipekaGradSide" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
-                                <stop offset="0%" stop-color="#FB923C"/>
-                                <stop offset="100%" stop-color="#EA580C"/>
-                            </linearGradient>
-                        </defs>
-                        <g class="wave-flow">
-                            <path d="M0 54 C12.5 62, 22.5 46, 35 54 C47.5 62, 57.5 46, 70 54 C82.5 62, 92.5 46, 105 54 C117.5 62, 127.5 46, 140 54 C152.5 62, 162.5 46, 175 54 V100 H0 Z" fill="#FFFFFF"/>
-                        </g>
-                    </svg>
-                </span>
+                <img src="{{ asset('img/logo-sipeka.png') }}" alt="SiPeka Logo" class="w-10 h-10 rounded-2xl object-contain shrink-0 shadow-sm">
                 <div>
                     <div class="font-head font-extrabold text-xl tracking-tight leading-none text-ink">
                         SiPeka
