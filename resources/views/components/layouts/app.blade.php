@@ -362,14 +362,22 @@
         /* Tactile interactive elements */
         .navb {
             transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            color: var(--mut);
         }
         .navb:hover:not(.on) {
-            background: color-mix(in srgb, var(--ink) 5%, transparent);
+            background: rgba(20, 33, 28, 0.05);
+            color: var(--ink);
         }
         .navb.on {
-            background: var(--ink);
-            color: var(--bg);
-            box-shadow: 0 4px 12px -2px rgba(15, 23, 21, 0.2);
+            background: rgba(232, 89, 12, 0.10);
+            color: var(--acc);
+            font-weight: 700;
+            border: 1px solid rgba(232, 89, 12, 0.22);
+            box-shadow: 0 2px 10px -2px rgba(232, 89, 12, 0.14);
+        }
+        .navb.on svg {
+            color: var(--acc);
+            stroke-width: 2.3;
         }
 
         .chip {
