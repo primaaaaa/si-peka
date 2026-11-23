@@ -10,7 +10,7 @@
      onclick="if(event.target === this) closeModal('{{ $id }}')"
      class="modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 opacity-0 pointer-events-none transition-all duration-200"
      style="background-color: rgba(15, 23, 21, 0.70); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
-    <div class="relative w-full {{ $maxWidth }} rounded-3xl bg-white dark:bg-[#141D19] text-ink border border-line shadow-2xl p-6 sm:p-7 transform scale-95 transition-all duration-200 max-h-[90vh] flex flex-col m-auto select-auto"
+    <div class="relative w-full {{ $maxWidth }} rounded-3xl bg-white text-ink border border-line shadow-2xl p-6 sm:p-7 transform scale-95 transition-all duration-200 max-h-[90vh] flex flex-col m-auto select-auto"
          id="{{ $id }}-box"
          onclick="event.stopPropagation()">
         <!-- Modal Header -->

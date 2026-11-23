@@ -1069,13 +1069,13 @@ function insertAdminSpotRow(s, isNew = false) {
     tr.dataset.wil = (s.wil || '').toUpperCase();
 
     const badgeClass = s.statusLahan === 'Pemda'
-        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
-        : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/25';
+        ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/25'
+        : 'bg-blue-500/15 text-blue-600 border-blue-500/25';
 
     const hasAlat = s.alat && !['tidak', 'tidak ada', '-', 'none'].includes(String(s.alat).toLowerCase());
     const alatBadge = hasAlat
-        ? `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 shadow-2xs">
-            <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        ? `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 border border-amber-500/25 shadow-2xs">
+            <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
             ${s.alat}
         </span>`
         : `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
@@ -1152,7 +1152,7 @@ function restoreLocalMasterSpots() {
         if (row) {
             row.children[1].innerHTML = `<div>${data.nama}</div><div class="text-[11px] text-mut font-mono font-normal">${data.lat}, ${data.lng}</div>`;
             row.children[2].innerHTML = `<div class="text-ink font-bold">${data.wil}</div><div class="text-mut">${data.kec}, ${data.kel}</div>`;
-            row.children[3].innerHTML = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${data.statusLahan === 'Pemda' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25' : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/25'}">${data.statusLahan}</span>`;
+            row.children[3].innerHTML = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${data.statusLahan === 'Pemda' ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/25' : 'bg-blue-500/15 text-blue-600 border-blue-500/25'}">${data.statusLahan}</span>`;
             row.children[4].textContent = Number(data.luas || 0).toLocaleString('id-ID');
             row.children[5].innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-surface border border-line font-medium text-xs text-mut">${data.alat}</span>`;
             row.children[6].textContent = data.koord;
@@ -1262,13 +1262,13 @@ function handleAdminUpdateLokasi(e) {
     const row = document.getElementById(`admin-row-spot-${id}`);
     if (row) {
         const badgeClass = statusLahan === 'Pemda'
-            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
-            : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/25';
+            ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/25'
+            : 'bg-blue-500/15 text-blue-600 border-blue-500/25';
 
         const hasAlat = alat && !['tidak', 'tidak ada', '-', 'none'].includes(String(alat).toLowerCase());
         const alatBadge = hasAlat
-            ? `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 shadow-2xs">
-                <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+            ? `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 border border-amber-500/25 shadow-2xs">
+                <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                 ${alat}
             </span>`
             : `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">

@@ -5,6 +5,7 @@
     <title>{{ $title ?? 'SiPeka – Sistem Prediksi Volume Pengangkutan Sampah DKI Jakarta' }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Sistem Informasi Prediksi Pengangkutan Sampah Badan Air di Wilayah DKI Jakarta">
+    <meta name="color-scheme" content="light">
 
     <!-- Favicon: Official SiPeka Squircle Logo -->
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
@@ -18,7 +19,7 @@
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script>
         tailwind.config = {
-            darkMode: ['class', '[data-theme="dark"]'],
+            darkMode: false,
             theme: {
                 extend: {
                     colors: {
@@ -62,40 +63,6 @@
             color-scheme: light;
             box-sizing: border-box;
             padding-top: env(safe-area-inset-top, 0px);
-        }
-
-        @media (prefers-color-scheme: dark) {
-            :root:not([data-theme="light"]) {
-                --bg: #0F1714;
-                --panel: #16211D;
-                --surface: #1E2D27;
-                --ink: #E7EFEA;
-                --mut: #93A59C;
-                --line: #26362F;
-                --acc: #FF8A4C;
-                --sun: #FF8A4C;
-                --grn: #4FB38A;
-                --acc-soft: rgba(255, 138, 76, 0.15);
-                --grn-soft: rgba(79, 179, 138, 0.15);
-                --band: rgba(255, 138, 76, 0.16);
-                color-scheme: dark;
-            }
-        }
-
-        :root[data-theme="dark"] {
-            --bg: #0F1714;
-            --panel: #16211D;
-            --surface: #1E2D27;
-            --ink: #E7EFEA;
-            --mut: #93A59C;
-            --line: #26362F;
-            --acc: #FF8A4C;
-            --sun: #FF8A4C;
-            --grn: #4FB38A;
-            --acc-soft: rgba(255, 138, 76, 0.15);
-            --grn-soft: rgba(79, 179, 138, 0.15);
-            --band: rgba(255, 138, 76, 0.16);
-            color-scheme: dark;
         }
 
         /* macOS & Retina Smooth Font Smoothing */
