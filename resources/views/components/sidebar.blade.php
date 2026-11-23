@@ -19,9 +19,8 @@
                     </svg>
                 </span>
                 <div>
-                    <div class="font-head font-extrabold text-xl tracking-tight leading-none text-ink flex items-center gap-1.5">
+                    <div class="font-head font-extrabold text-xl tracking-tight leading-none text-ink">
                         SiPeka
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-acc/10 text-acc border border-acc/20">v1.0</span>
                     </div>
                     <div class="text-[11px] text-mut mt-1 font-medium">UPK Badan Air Jakarta</div>
                 </div>
@@ -111,20 +110,9 @@
         </div>
     </div>
 
-    <!-- Sidebar Footer & FastAPI Server Status Indicator -->
-    <div class="pt-4 border-t border-line text-xs">
-        <div class="p-3 rounded-2xl bg-surface border border-line">
-            <div class="flex items-center justify-between mb-1.5">
-                <div class="flex items-center gap-2">
-                    <span id="fastApiIndicator" class="relative flex h-2 w-2">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                    </span>
-                    <span class="font-bold text-ink text-[11px]" id="fastApiTitle">FastAPI Backend</span>
-                </div>
-                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20" id="fastApiBadge">Ready</span>
-            </div>
-            <p class="text-[10px] text-mut leading-tight" id="fastApiDesc">Model ML Dandi & FastAPI server auto-detection siap terhubung.</p>
-        </div>
+    <!-- Sidebar Footer -->
+    <div class="pt-4 border-t border-line text-[11px] text-mut flex items-center justify-between">
+        <span>© 2026 UPK Badan Air</span>
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Sistem Aktif"></span>
     </div>
 </aside>
