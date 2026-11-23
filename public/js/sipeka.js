@@ -10,6 +10,11 @@ let currentTimeframe = 'daily'; // 'daily' (7 hari), 'weekly' (4 pekan), 'monthl
 let selR = 'Semua';
 let selM = 'Pusat';
 let raf;
+let currentMapMode = 'gis'; // 'gis' (Peta Nyata Leaflet) or 'schematic' (Skematik Vektor)
+let leafletMap = null;
+let gisMarkersGroup = null;
+let gisTruckMarker = null;
+let gisTruckRaf = null;
 let fastApiOnline = false;
 const FASTAPI_BASE_URL = 'http://127.0.0.1:8000';
 
@@ -149,7 +154,17 @@ function go(t) {
 
     if (t === 'ringkasan') drawR();
     if (t === 'prediksi') drawP();
-    if (t === 'rute') drawM();
+    if (t === 'rute') {
+        drawM();
+        setTimeout(() => {
+            if (currentMapMode === 'gis' && leafletMap) {
+                leafletMap.invalidateSize();
+            }
+        }, 150);
+    } else {
+        if (gisTruckRaf) cancelAnimationFrame(gisTruckRaf);
+        if (raf) cancelAnimationFrame(raf);
+    }
 }
 
 function setRole(role) {
@@ -495,7 +510,83 @@ function drawP() {
     }
 }
 
-// --- View: Rute (Schematic map & animated truck) ---
+// --- View: Rute (Leaflet GIS Real Map & Schematic Fallback) ---
+const GIS_TPST = {
+    name: 'TPST Bantargebang',
+    lat: -6.34789,
+    lng: 106.99246,
+    desc: 'Tempat Pemrosesan Sampah Terpadu DKI Jakarta di Kota Bekasi'
+};
+
+const GIS_ROUTES = {
+    Pusat: {
+        stops: [
+            { name: 'Sungai Utan Kayu Jl Pengayoman', lat: -6.191647, lng: 106.8676833, kec: 'Cempaka Putih', kel: 'Rawasari', koord: 'Hadistya Baskoro' },
+            { name: 'Kali Ciliwung Pasar Baru', lat: -6.164800, lng: 106.833500, kec: 'Sawah Besar', kel: 'Pasar Baru', koord: 'Ahmad Syafii' },
+            { name: 'Saluran PHB Menteng', lat: -6.197200, lng: 106.840100, kec: 'Menteng', kel: 'Pegangsaan', koord: 'Bambang Irawan' },
+            { name: 'Waduk Melati', lat: -6.198902, lng: 106.819777, kec: 'Tanah Abang', kel: 'Kebon Melati', koord: 'Johan' }
+        ],
+        via: [
+            [-6.2280, 106.8650], // Koridor Cawang / Tol Jagorawi
+            [-6.2550, 106.9680], // Tol Jakarta - Cikampek KM 14
+            [-6.3100, 106.9850]  // Arteri Bantar Gebang
+        ]
+    },
+    Utara: {
+        stops: [
+            { name: 'Kali Sunter Kodamar', lat: -6.155400, lng: 106.892100, kec: 'Kelapa Gading', kel: 'Kelapa Gading Barat', koord: 'Supriono' },
+            { name: 'Kali Karang Anyar', lat: -6.136200, lng: 106.828500, kec: 'Pademangan', kel: 'Ancol', koord: 'Hartono' },
+            { name: 'Saluran PHB Boulevard Barat', lat: -6.151200, lng: 106.904500, kec: 'Koja', kel: 'Rawa Badak Selatan', koord: 'Ali' },
+            { name: 'Kali Cilincing Marunda', lat: -6.110264, lng: 106.939519, kec: 'Cilincing', kel: 'Marunda', koord: 'Jenrin Tamba' }
+        ],
+        via: [
+            [-6.1750, 106.9550], // Akses Tol Cakung / JORR
+            [-6.2350, 106.9800], // Tol JORR Cikunir
+            [-6.3050, 106.9880]  // Arteri Bantar Gebang
+        ]
+    },
+    Barat: {
+        stops: [
+            { name: 'Kali Mookervart Jembatan Cengkareng', lat: -6.154514, lng: 106.735281, kec: 'Cengkareng', kel: 'Cengkareng Timur', koord: 'Rohmat' },
+            { name: 'Kali Daan Mogot Pesakih', lat: -6.156750, lng: 106.721088, kec: 'Kalideres', kel: 'Duri Kosambi', koord: 'Mukhlidin Nur' },
+            { name: 'Kali Grogol Tomang', lat: -6.167686, lng: 106.800491, kec: 'Grogol Petamburan', kel: 'Tomang', koord: 'Maryanto' },
+            { name: 'Saluran PHB Kebon Jeruk', lat: -6.189500, lng: 106.772100, kec: 'Kebon Jeruk', kel: 'Kebon Jeruk', koord: 'Ujang Rohman' }
+        ],
+        via: [
+            [-6.2050, 106.8200], // Tol Dalam Kota Slipi
+            [-6.2450, 106.8900], // Tol Jakarta - Cikampek KM 4
+            [-6.2750, 106.9750]  // Arteri Bekasi Barat
+        ]
+    },
+    Selatan: {
+        stops: [
+            { name: 'Kali Krukut Patal Senayan', lat: -6.216440, lng: 106.793279, kec: 'Kebayoran Baru', kel: 'Grogol Utara', koord: 'Noufel Garafi' },
+            { name: 'Saluran PHB Tebet Timur', lat: -6.234689, lng: 106.865726, kec: 'Tebet', kel: 'Tebet Timur', koord: 'Endang' },
+            { name: 'Kali Ciliwung MT Haryono', lat: -6.242500, lng: 106.861200, kec: 'Pancoran', kel: 'Cikoko', koord: 'Hasan' },
+            { name: 'Sodetan Kali Pesanggrahan Ciputat', lat: -6.260447, lng: 106.771258, kec: 'Kebayoran Lama', kel: 'Pondok Pinang', koord: 'Saifudin' }
+        ],
+        via: [
+            [-6.2800, 106.8800], // Pasar Rebo / Tol JORR TB Simatupang
+            [-6.3050, 106.9450], // JORR Jatiwarna
+            [-6.3300, 106.9800]  // Pintu Masuk Bantargebang
+        ]
+    },
+    Timur: {
+        stops: [
+            { name: 'Waduk Ria Rio', lat: -6.170206, lng: 106.878782, kec: 'Pulo Gadung', kel: 'Kayu Putih', koord: 'Amirudin' },
+            { name: 'Kali Cipinang Lontar', lat: -6.211495, lng: 106.897201, kec: 'Jatinegara', kel: 'Cipinang Muara', koord: 'Kurniawan' },
+            { name: 'Kali Buaran Raden Inten', lat: -6.229100, lng: 106.918400, kec: 'Duren Sawit', kel: 'Duren Sawit', koord: 'Subandi' },
+            { name: 'PHB Kodam Jatiwaringin', lat: -6.256586, lng: 106.916042, kec: 'Makasar', kel: 'Cipinang Melayu', koord: 'Tarmizi' }
+        ],
+        via: [
+            [-6.2650, 106.9550], // Kalimalang / Akses JORR
+            [-6.2950, 106.9780], // Rawa Panjang Bekasi
+            [-6.3250, 106.9880]  // Pangkalan 5 Bantargebang
+        ]
+    }
+};
+
+// Schematic Map Fallback Data
 const TPST = [560, 345];
 const ZONES = {
     Utara: [170, 25, 260, 85],
@@ -512,18 +603,239 @@ const ROUTE = {
     Timur: { s: [['Kali Sunter Cipinang', [430, 150]], ['KBT Duren Sawit', [510, 160]], ['Saluran Cakung Drain', [500, 225]], ['Kali Buaran', [430, 235]]], via: [[520, 290]] }
 };
 
-function drawM() {
-    const chipsM = document.getElementById('chipsM');
-    if (chipsM) {
-        chipsM.innerHTML = Object.keys(WIL).map(k =>
-            `<button class="chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${k === selM ? 'on' : 'bg-surface text-mut'}" data-k="${k}">Jakarta ${k}</button>`
-        ).join('');
-        chipsM.onclick = e => {
-            const b = e.target.closest('.chip');
-            if (b) { selM = b.dataset.k; drawM(); }
-        };
+// Switch between GIS Map and Schematic Map
+function setMapMode(mode) {
+    currentMapMode = mode;
+    const btnGis = document.getElementById('btnModeGis');
+    const btnSch = document.getElementById('btnModeSchematic');
+    const gisCont = document.getElementById('gisMapContainer');
+    const schCont = document.getElementById('schematicContainer');
+    const hint = document.getElementById('mapHintText');
+
+    if (btnGis && btnSch) {
+        if (mode === 'gis') {
+            btnGis.className = 'px-2.5 py-1 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60';
+            btnSch.className = 'px-2.5 py-1 rounded-lg transition active:scale-95 text-mut hover:text-ink';
+            if (gisCont) gisCont.classList.remove('hidden');
+            if (schCont) {
+                schCont.classList.add('hidden');
+                schCont.classList.remove('flex');
+            }
+            if (hint) hint.textContent = '💡 Klik nomor pin di peta untuk info titik aliran sungai & ritase muatan';
+            if (raf) cancelAnimationFrame(raf);
+            drawGisMap();
+            setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 120);
+        } else {
+            btnSch.className = 'px-2.5 py-1 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60';
+            btnGis.className = 'px-2.5 py-1 rounded-lg transition active:scale-95 text-mut hover:text-ink';
+            if (gisCont) gisCont.classList.add('hidden');
+            if (schCont) {
+                schCont.classList.remove('hidden');
+                schCont.classList.add('flex');
+            }
+            if (hint) hint.textContent = 'Indikator titik: 1 - 4 urutan pengambilan sampah skematik';
+            if (gisTruckRaf) cancelAnimationFrame(gisTruckRaf);
+            drawSchematicMap();
+        }
+    }
+}
+
+// Distance helper for smooth geospatial truck animation
+function distBetweenPoints(p1, p2) {
+    const dx = (p2[1] - p1[1]) * Math.cos((p1[0] + p2[0]) * Math.PI / 360);
+    const dy = p2[0] - p1[0];
+    return Math.sqrt(dx * dx + dy * dy);
+}
+
+// Focus on a specific stop from the timeline
+function focusGisStop(idx) {
+    if (currentMapMode !== 'gis' || !leafletMap) return;
+    const r = GIS_ROUTES[selM];
+    if (!r || !r.stops[idx]) return;
+    const stop = r.stops[idx];
+    leafletMap.flyTo([stop.lat, stop.lng], 14, { duration: 0.8 });
+}
+
+// Render Leaflet GIS Real Map
+function drawGisMap() {
+    const mapEl = document.getElementById('leafletMap');
+    if (!mapEl) return;
+
+    if (typeof L === 'undefined') {
+        setMapMode('schematic');
+        return;
     }
 
+    if (!leafletMap) {
+        leafletMap = L.map('leafletMap', {
+            zoomControl: true,
+            attributionControl: true,
+            maxZoom: 18,
+            minZoom: 9
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
+        }).addTo(leafletMap);
+
+        gisMarkersGroup = L.layerGroup().addTo(leafletMap);
+    } else {
+        gisMarkersGroup.clearLayers();
+    }
+
+    if (gisTruckRaf) cancelAnimationFrame(gisTruckRaf);
+
+    const r = GIS_ROUTES[selM] || GIS_ROUTES['Pusat'];
+    const pathCoords = [
+        ...r.stops.map(s => [s.lat, s.lng]),
+        ...r.via,
+        [GIS_TPST.lat, GIS_TPST.lng]
+    ];
+
+    const tot = series(selM)[31].v;
+    const per = tot / r.stops.length;
+
+    // Glowing corridor route line
+    L.polyline(pathCoords, {
+        color: '#E8590C',
+        weight: 6,
+        opacity: 0.28,
+        lineCap: 'round',
+        lineJoin: 'round'
+    }).addTo(gisMarkersGroup);
+
+    // Main dashed transport polyline
+    const mainLine = L.polyline(pathCoords, {
+        color: '#E8590C',
+        weight: 3.5,
+        opacity: 0.95,
+        dashArray: '8, 8',
+        lineCap: 'round',
+        lineJoin: 'round'
+    }).addTo(gisMarkersGroup);
+
+    // Stops markers (1 to 4)
+    r.stops.forEach((s, i) => {
+        const icon = L.divIcon({
+            className: 'custom-stop-marker',
+            html: `
+                <div class="relative flex items-center justify-center cursor-pointer group">
+                    <span class="w-8 h-8 rounded-full bg-white border-2 border-[#E8590C] text-[#14211C] font-extrabold text-xs flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">${i + 1}</span>
+                </div>
+            `,
+            iconSize: [32, 32],
+            iconAnchor: [16, 16],
+            popupAnchor: [0, -18]
+        });
+
+        const marker = L.marker([s.lat, s.lng], { icon }).addTo(gisMarkersGroup);
+        marker.bindPopup(`
+            <div class="p-2 space-y-1.5 text-xs font-sans min-w-[210px]">
+                <div class="flex items-center gap-2 font-bold text-ink">
+                    <span class="w-5 h-5 rounded-full bg-[#E8590C] text-white flex items-center justify-center text-[10px] shrink-0 font-extrabold">${i + 1}</span>
+                    <span class="truncate">${s.name}</span>
+                </div>
+                <div class="text-mut text-[11px] leading-tight">Kec. ${s.kec} · Kel. ${s.kel}</div>
+                <div class="pt-1.5 border-t border-line/60 flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-[#E8590C]">Ritase #${i + 1}: ~${f0(per)} Ton</span>
+                    <span class="text-mut font-medium text-[10px] truncate max-w-[95px]">${s.koord}</span>
+                </div>
+            </div>
+        `);
+    });
+
+    // TPST Bantargebang Marker
+    const tpstIcon = L.divIcon({
+        className: 'custom-tpst-marker',
+        html: `
+            <div class="relative flex items-center justify-center cursor-pointer">
+                <span class="animate-ping absolute inline-flex h-8 w-8 rounded-full bg-emerald-400 opacity-60"></span>
+                <span class="relative w-9 h-9 rounded-2xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shadow-lg border-2 border-white">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                </span>
+            </div>
+        `,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
+        popupAnchor: [0, -20]
+    });
+
+    const tpstMarker = L.marker([GIS_TPST.lat, GIS_TPST.lng], { icon: tpstIcon }).addTo(gisMarkersGroup);
+    tpstMarker.bindPopup(`
+        <div class="p-2 space-y-1.5 text-xs font-sans min-w-[210px]">
+            <div class="font-extrabold text-emerald-700 flex items-center gap-1.5 text-sm">
+                <span>🏭</span> ${GIS_TPST.name}
+            </div>
+            <p class="text-mut text-[11px] leading-relaxed">${GIS_TPST.desc}</p>
+            <div class="pt-1.5 border-t border-line/60 text-[11px] font-bold text-ink">
+                ✓ Tempat Penimbangan & Pembongkaran Akhir
+            </div>
+        </div>
+    `);
+
+    // Animated truck marker moving along pathCoords
+    const truckIcon = L.divIcon({
+        className: 'custom-truck-marker',
+        html: `
+            <div class="w-8 h-8 rounded-full bg-[#14211C] text-white flex items-center justify-center shadow-xl border-2 border-white ring-2 ring-black/15">
+                <svg class="w-4 h-4 fill-white" viewBox="0 0 24 24">
+                    <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-2 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+                </svg>
+            </div>
+        `,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+    });
+
+    gisTruckMarker = L.marker(pathCoords[0], { icon: truckIcon }).addTo(gisMarkersGroup);
+
+    // Calculate segment distances
+    const cumDists = [0];
+    let totalDist = 0;
+    for (let i = 0; i < pathCoords.length - 1; i++) {
+        const d = distBetweenPoints(pathCoords[i], pathCoords[i + 1]);
+        totalDist += d;
+        cumDists.push(totalDist);
+    }
+
+    const animDuration = 9500; // 9.5 seconds loop
+    const t0 = performance.now();
+
+    (function loopTruck(t) {
+        if (!gisTruckMarker) return;
+        const progress = ((t - t0) % animDuration) / animDuration;
+        const curDist = progress * totalDist;
+
+        let segIdx = 0;
+        while (segIdx < cumDists.length - 1 && cumDists[segIdx + 1] < curDist) {
+            segIdx++;
+        }
+
+        const p1 = pathCoords[segIdx];
+        const p2 = pathCoords[segIdx + 1] || p1;
+        const segStartDist = cumDists[segIdx];
+        const segLen = (cumDists[segIdx + 1] || totalDist) - segStartDist;
+        const ratio = segLen > 0 ? (curDist - segStartDist) / segLen : 0;
+
+        const curLat = p1[0] + (p2[0] - p1[0]) * ratio;
+        const curLng = p1[1] + (p2[1] - p1[1]) * ratio;
+
+        gisTruckMarker.setLatLng([curLat, curLng]);
+        gisTruckRaf = requestAnimationFrame(loopTruck);
+    })(t0);
+
+    // Fit map bounds cleanly with comfortable padding
+    leafletMap.fitBounds(mainLine.getBounds(), {
+        padding: [35, 35],
+        maxZoom: 13
+    });
+}
+
+// Render Schematic Vector Map (Fallback / Alternative View)
+function drawSchematicMap() {
     const R = ROUTE[selM];
     const pts = [...R.s.map(a => a[1]), ...R.via, TPST];
     const d = 'M' + pts.map(p => p.join(' ')).join('L');
@@ -548,7 +860,7 @@ function drawM() {
     const tr = document.getElementById('truck');
     if (p && tr) {
         const L = p.getTotalLength();
-        cancelAnimationFrame(raf);
+        if (raf) cancelAnimationFrame(raf);
         const t0 = performance.now();
         (function s(t) {
             const q = ((t - t0) / 7500) % 1;
@@ -557,22 +869,43 @@ function drawM() {
             raf = requestAnimationFrame(s);
         })(t0);
     }
+}
 
+// Main View Router for Rute
+function drawM() {
+    const chipsM = document.getElementById('chipsM');
+    if (chipsM) {
+        chipsM.innerHTML = Object.keys(WIL).map(k =>
+            `<button class="chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${k === selM ? 'on' : 'bg-surface text-mut'}" data-k="${k}">Jakarta ${k}</button>`
+        ).join('');
+        chipsM.onclick = e => {
+            const b = e.target.closest('.chip');
+            if (b) { selM = b.dataset.k; drawM(); }
+        };
+    }
+
+    if (currentMapMode === 'gis') {
+        drawGisMap();
+    } else {
+        drawSchematicMap();
+    }
+
+    const rGis = GIS_ROUTES[selM] || GIS_ROUTES['Pusat'];
     const tot = series(selM)[31].v;
-    const per = tot / R.s.length;
+    const per = tot / rGis.stops.length;
     const routeT = document.getElementById('routeT');
     const routeS = document.getElementById('routeS');
     const stops = document.getElementById('stops');
 
     if (routeT) routeT.textContent = 'Jakarta ' + selM;
-    if (routeS) routeS.textContent = `${trk(tot)} truk armada · ${R.s.length} titik LPS`;
+    if (routeS) routeS.textContent = `${trk(tot)} truk armada · ${rGis.stops.length} titik LPS`;
     if (stops) {
-        stops.innerHTML = R.s.map((s, i) => `
-            <li class="flex gap-3.5 items-start">
-                <span class="shrink-0 w-8 h-8 rounded-full border-2 border-acc bg-panel text-ink grid place-items-center text-xs font-extrabold shadow-xs">${i + 1}</span>
+        stops.innerHTML = rGis.stops.map((s, i) => `
+            <li class="flex gap-3.5 items-start cursor-pointer group" onclick="focusGisStop(${i})">
+                <span class="shrink-0 w-8 h-8 rounded-full border-2 border-acc bg-panel text-ink grid place-items-center text-xs font-extrabold shadow-xs group-hover:scale-110 group-hover:bg-acc group-hover:text-white transition-all">${i + 1}</span>
                 <div class="flex-1">
-                    <div class="font-bold text-ink">${s[0]}</div>
-                    <div class="text-xs text-mut num">Estimasi ritase #${i + 1} · perkiraan ${f0(per)} ton muatan</div>
+                    <div class="font-bold text-ink group-hover:text-acc transition-colors">${s.name}</div>
+                    <div class="text-xs text-mut num">Estimasi ritase #${i + 1} · perkiraan ${f0(per)} ton muatan (${s.kec})</div>
                 </div>
             </li>
         `).join('') + `
@@ -580,7 +913,7 @@ function drawM() {
                 <span class="shrink-0 w-8 h-8 rounded-full bg-emerald-600 text-white grid place-items-center text-xs font-bold shadow-xs">✓</span>
                 <div>
                     <div class="font-bold text-ink">TPST Bantargebang</div>
-                    <div class="text-xs text-mut">Penimbangan akhir & pengosongan muatan</div>
+                    <div class="text-xs text-mut">Penimbangan akhir & pengosongan muatan (Bekasi)</div>
                 </div>
             </li>
         `;

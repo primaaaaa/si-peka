@@ -15,6 +15,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600;1,700&display=swap" rel="stylesheet">
 
+    <!-- Leaflet GIS Map Assets (Lightweight Open-Source Mapping) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
     <!-- Tailwind CSS (CDN with comprehensive modern token config) -->
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script>
@@ -63,6 +67,39 @@
             color-scheme: light;
             box-sizing: border-box;
             padding-top: env(safe-area-inset-top, 0px);
+        }
+
+        /* Custom Leaflet Map Styling for SiPeka */
+        .leaflet-container {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+            background: #E8EFEA !important;
+        }
+        .leaflet-popup-content-wrapper {
+            background: var(--panel) !important;
+            color: var(--ink) !important;
+            border: 1px solid var(--line) !important;
+            border-radius: 18px !important;
+            box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.12) !important;
+            padding: 2px !important;
+        }
+        .leaflet-popup-tip {
+            background: var(--panel) !important;
+        }
+        .leaflet-bar {
+            border: 1px solid var(--line) !important;
+            border-radius: 12px !important;
+            overflow: hidden !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06) !important;
+        }
+        .leaflet-bar a {
+            background-color: var(--panel) !important;
+            color: var(--ink) !important;
+            border-bottom: 1px solid var(--line) !important;
+            transition: all .15s ease !important;
+        }
+        .leaflet-bar a:hover {
+            background-color: var(--surface) !important;
+            color: var(--acc) !important;
         }
 
         /* macOS & Retina Smooth Font Smoothing */
