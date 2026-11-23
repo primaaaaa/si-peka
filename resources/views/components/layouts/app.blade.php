@@ -146,6 +146,13 @@
 
         .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
 
+        /* Smooth number input without awkward cut-off spin buttons */
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            opacity: 0.25;
+            margin-left: 2px;
+        }
+
         /* Ambient Floating Background Blobs (From Reference HTML) */
         .bgfx {
             position: fixed;

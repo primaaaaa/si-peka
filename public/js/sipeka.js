@@ -648,7 +648,7 @@ function openLoginModal() {
 function triggerCekSpot(btn) {
     if (!btn) return;
     const d = btn.dataset;
-    cekKedaruratanModal(d.name || '', d.statusLabel || '', d.statusKedaruratan || '', d.volume || '0', d.truk || '0', d.lat || '', d.lng || '');
+    cekKedaruratanModal(d.name || '', d.statusLabel || '', d.statusKedaruratan || '', d.volume || '0', d.truk || '0', d.lat || '', d.lng || '', d.koord || '');
 }
 
 function triggerEditSpot(btn) {
@@ -731,7 +731,7 @@ function filterByWilayah(wil) {
     });
 }
 
-function cekKedaruratanModal(nama, statusLabel, statusKedaruratan, volume, truk, lat, lng) {
+function cekKedaruratanModal(nama, statusLabel, statusKedaruratan, volume, truk, lat, lng, koord = '') {
     const elNama = document.getElementById('cekNamaTitik');
     if (elNama) elNama.textContent = nama || '-';
     const elVol = document.getElementById('cekVolume');
@@ -740,6 +740,8 @@ function cekKedaruratanModal(nama, statusLabel, statusKedaruratan, volume, truk,
     if (elTruk) elTruk.textContent = (truk || '0') + ' Truk';
     const elKoord = document.getElementById('cekKoordinat');
     if (elKoord) elKoord.textContent = (lat && lng) ? `${lat}, ${lng}` : '-6.2088, 106.8456';
+    const elKoordPetugas = document.getElementById('cekKoordinator');
+    if (elKoordPetugas) elKoordPetugas.textContent = koord || 'Tim UPK Badan Air';
 
     const badgeClass = statusKedaruratan === 'siaga' ? 'bg-acc/15 text-acc border-acc/25' : (statusKedaruratan === 'waspada' ? 'bg-amber-500/15 text-amber-500 border-amber-500/25' : 'bg-emerald-500/15 text-emerald-600 border-emerald-500/25');
     const dotClass = statusKedaruratan === 'siaga' ? 'bg-acc radar-beacon' : (statusKedaruratan === 'waspada' ? 'bg-amber-500' : 'bg-emerald-500');
@@ -772,6 +774,16 @@ function handleTambahTitikPantau(e) {
     const lng = selectedOpt.dataset.lng || '106.8456';
     const volume = (15 + Math.floor(Math.random() * 25)).toFixed(1);
     const truk = Math.ceil(volume / 16);
+
+    const rawKoord = koord || 'Tim UPK BA';
+    const splitKoord = rawKoord.split(/[-–]|(?:\bno\s*tlp\b)/i);
+    let cleanKoordName = (splitKoord[0] || 'Tim UPK BA').trim();
+    if (!cleanKoordName || ['tidak ada', 'null', '-'].includes(cleanKoordName.toLowerCase())) {
+        cleanKoordName = 'Tim UPK BA';
+    } else {
+        cleanKoordName = cleanKoordName.toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
+    }
+    const initialKoord = cleanKoordName.charAt(0).toUpperCase();
 
     const grid = document.getElementById('spotCardsGrid');
     if (grid) {
@@ -819,10 +831,18 @@ function handleTambahTitikPantau(e) {
                     </div>
                 </div>
             </div>
-            <div class="pt-3.5 border-t border-line flex items-center justify-between text-xs">
-                <span class="text-mut truncate max-w-[170px]" title="${koord}">
-                    Koord: <strong class="text-ink font-semibold">${koord}</strong>
-                </span>
+            <div class="pt-3.5 border-t border-line flex items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-center gap-2 min-w-0" title="Koordinator: ${rawKoord}">
+                    <div class="w-7 h-7 rounded-full bg-acc/10 text-acc flex items-center justify-center font-bold text-[11px] shrink-0 border border-acc/20 shadow-2xs">
+                        ${initialKoord}
+                    </div>
+                    <div class="min-w-0">
+                        <span class="text-[10px] text-mut block font-semibold leading-none">Koordinator</span>
+                        <span class="text-ink font-bold text-xs truncate block mt-0.5 max-w-[130px] sm:max-w-[150px]">
+                            ${cleanKoordName}
+                        </span>
+                    </div>
+                </div>
                 <button type="button"
                     onclick="triggerCekSpot(this)"
                     data-name="${spotName.replace(/"/g, '&quot;')}"
@@ -832,8 +852,10 @@ function handleTambahTitikPantau(e) {
                     data-truk="${truk}"
                     data-lat="${lat}"
                     data-lng="${lng}"
-                    class="font-bold text-acc hover:underline flex items-center gap-1 transition active:scale-95">
-                    Detail Cek &rarr;
+                    data-koord="${rawKoord.replace(/"/g, '&quot;')}"
+                    class="shrink-0 px-3 py-1.5 rounded-xl bg-acc/10 hover:bg-acc text-acc hover:text-white font-bold text-xs transition-all active:scale-95 flex items-center gap-1.5 shadow-2xs">
+                    <span>Detail</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg>
                 </button>
             </div>
         `;

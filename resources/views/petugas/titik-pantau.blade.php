@@ -101,10 +101,29 @@
                     </div>
                 </div>
 
-                <div class="pt-3.5 border-t border-line flex items-center justify-between text-xs">
-                    <span class="text-mut truncate max-w-[170px]" title="{{ $spot->nama_koordinator ?? 'Tim UPK BA' }}">
-                        Koord: <strong class="text-ink font-semibold">{{ $spot->nama_koordinator ?? 'Tim UPK BA' }}</strong>
-                    </span>
+                @php
+                    $rawKoord = $spot->nama_koordinator ?? 'Tim UPK BA';
+                    $splitKoord = preg_split('/[-|–]|(?:\bno\s*tlp\b)/i', $rawKoord);
+                    $cleanKoordName = trim($splitKoord[0]);
+                    if (empty($cleanKoordName) || in_array(strtolower($cleanKoordName), ['tidak ada', 'null', '-'])) {
+                        $cleanKoordName = 'Tim UPK BA';
+                    } else {
+                        $cleanKoordName = ucwords(strtolower($cleanKoordName));
+                    }
+                    $initialKoord = strtoupper(substr($cleanKoordName, 0, 1));
+                @endphp
+                <div class="pt-3.5 border-t border-line flex items-center justify-between gap-2.5 text-xs">
+                    <div class="flex items-center gap-2 min-w-0" title="Koordinator: {{ $rawKoord }}">
+                        <div class="w-7 h-7 rounded-full bg-acc/10 text-acc flex items-center justify-center font-bold text-[11px] shrink-0 border border-acc/20 shadow-2xs">
+                            {{ $initialKoord }}
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-[10px] text-mut block font-semibold leading-none">Koordinator</span>
+                            <span class="text-ink font-bold text-xs truncate block mt-0.5 max-w-[130px] sm:max-w-[150px]">
+                                {{ $cleanKoordName }}
+                            </span>
+                        </div>
+                    </div>
                     <button type="button"
                         onclick="triggerCekSpot(this)"
                         data-name="{{ htmlspecialchars($spot->lps, ENT_QUOTES) }}"
@@ -114,8 +133,10 @@
                         data-truk="{{ htmlspecialchars($kebutuhanTruk, ENT_QUOTES) }}"
                         data-lat="{{ $spot->lat }}"
                         data-lng="{{ $spot->lng }}"
-                        class="font-bold text-acc hover:underline flex items-center gap-1 transition active:scale-95">
-                        Detail Cek &rarr;
+                        data-koord="{{ htmlspecialchars($rawKoord, ENT_QUOTES) }}"
+                        class="shrink-0 px-3 py-1.5 rounded-xl bg-acc/10 hover:bg-acc text-acc hover:text-white font-bold text-xs transition-all active:scale-95 flex items-center gap-1.5 shadow-2xs">
+                        <span>Detail</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg>
                     </button>
                 </div>
             </div>
@@ -183,9 +204,15 @@
                 </div>
             </div>
 
-            <div class="p-3.5 rounded-2xl bg-surface border border-line text-xs">
-                <span class="text-mut text-[10px] block font-medium mb-1">Koordinat GPS Saluran Air:</span>
-                <span class="font-mono text-ink font-bold" id="cekKoordinat">-6.2088, 106.8456</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="p-3.5 rounded-2xl bg-surface border border-line">
+                    <span class="text-mut text-[10px] block font-medium mb-1">Koordinat GPS Saluran Air:</span>
+                    <span class="font-mono text-ink font-bold" id="cekKoordinat">-6.2088, 106.8456</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-surface border border-line">
+                    <span class="text-mut text-[10px] block font-medium mb-1">Koordinator & Kontak Lapangan:</span>
+                    <span class="text-ink font-bold truncate block" id="cekKoordinator">Tim UPK BA</span>
+                </div>
             </div>
 
             <div class="p-3.5 rounded-2xl bg-acc/10 border border-acc/20 text-xs text-ink/90 leading-relaxed">

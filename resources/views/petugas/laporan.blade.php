@@ -35,11 +35,11 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label for="lap_tonase" class="block text-xs font-bold text-ink mb-1.5">Tonase (Ton)</label>
-                            <input type="number" step="0.1" id="lap_tonase" placeholder="Contoh: 15.5" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none num">
+                            <input type="number" step="0.1" id="lap_tonase" placeholder="15.5" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none num placeholder:text-mut/50">
                         </div>
                         <div>
                             <label for="lap_ritase" class="block text-xs font-bold text-ink mb-1.5">Ritase (Rit)</label>
-                            <input type="number" id="lap_ritase" placeholder="Contoh: 2" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none num">
+                            <input type="number" id="lap_ritase" placeholder="2" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none num placeholder:text-mut/50">
                         </div>
                     </div>
 
