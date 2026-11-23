@@ -148,6 +148,17 @@
             background: color-mix(in srgb, var(--mut) 50%, transparent);
         }
 
+        /* Utility to hide scrollbars cleanly */
+        .no-scrollbar::-webkit-scrollbar,
+        .scrollbar-none::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar,
+        .scrollbar-none {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
         .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
 
         /* Smooth number input without awkward cut-off spin buttons */

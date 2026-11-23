@@ -22,14 +22,25 @@
         </button>
     </div>
 
-    <!-- Filter & Pencarian Titik Lokasi -->
-    <div class="p-4 rounded-3xl bg-panel border border-line shadow-subtle flex flex-col sm:flex-row gap-3 items-center justify-between">
-        <div class="relative w-full sm:w-80">
-            <svg class="absolute left-3.5 top-3.5 w-4 h-4 text-mut" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input type="text" id="searchSpotInput" oninput="filterSpotCards()" placeholder="Cari kali, saluran PHB, atau LPS..." class="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink placeholder:text-mut focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+    <!-- Filter & Pencarian Titik Lokasi (Rapih, Bersih, Tanpa Scrollbar Geser) -->
+    <div class="p-4 sm:p-5 rounded-3xl bg-panel border border-line shadow-subtle space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="relative w-full sm:w-96">
+                <svg class="absolute left-3.5 top-3 w-4 h-4 text-mut" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" id="searchSpotInput" oninput="filterSpotCards()" placeholder="Cari nama kali, saluran PHB, atau kelurahan..." class="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink placeholder:text-mut focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+            </div>
+
+            <div class="text-xs text-mut font-medium flex items-center gap-2 self-start sm:self-auto">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border border-line">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Monitoring <strong class="text-ink font-bold">{{ $totalSpots }} Titik</strong></span>
+                </span>
+            </div>
         </div>
-        <div class="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 select-none">
-            <button type="button" onclick="filterByWilayah('SEMUA')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-acc text-white border border-acc shadow-2xs transition active:scale-95 whitespace-nowrap" data-wil="SEMUA">Semua</button>
+
+        <div class="pt-3 border-t border-line/60 flex flex-wrap items-center gap-2 select-none">
+            <span class="text-xs font-bold text-mut mr-1">Filter Wilayah:</span>
+            <button type="button" onclick="filterByWilayah('SEMUA')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-acc text-white border border-acc shadow-2xs transition active:scale-95 whitespace-nowrap" data-wil="SEMUA">Semua Wilayah</button>
             <button type="button" onclick="filterByWilayah('JAKARTA PUSAT')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95 whitespace-nowrap" data-wil="JAKARTA PUSAT">Jakarta Pusat</button>
             <button type="button" onclick="filterByWilayah('JAKARTA UTARA')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95 whitespace-nowrap" data-wil="JAKARTA UTARA">Jakarta Utara</button>
             <button type="button" onclick="filterByWilayah('JAKARTA BARAT')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95 whitespace-nowrap" data-wil="JAKARTA BARAT">Jakarta Barat</button>
