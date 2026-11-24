@@ -516,3 +516,9 @@ def predict_custom(req: CustomPredictionRequest):
         "status_kedaruratan": "Siaga" if est_m3 >= 2.2 else ("Waspada" if est_m3 >= 1.5 else "Normal"),
         "model_engine": f"{m.nama_model} ({m.versi_model}) via .{m.source_format}",
     }
+
+
+if __name__ == "__main__":
+    import uvicorn
+    print("[SiPeka] Menjalankan server FastAPI di http://127.0.0.1:8000 ...")
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

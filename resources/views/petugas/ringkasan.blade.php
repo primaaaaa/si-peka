@@ -1,8 +1,8 @@
 <!-- ============ VIEW: RINGKASAN (EXECUTIVE OVERVIEW) ============ -->
 <section id="v-ringkasan" class="view on space-y-6">
     <!-- Header Hero Ringkasan -->
-    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div class="max-w-2xl">
+    <div class="space-y-4">
+        <div>
             <div class="flex items-center gap-2 mb-2">
                 <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 tracking-normal">
                     Ringkasan Operasional
@@ -14,8 +14,8 @@
             </h1>
         </div>
 
-        <!-- Chips Pemilihan Wilayah -->
-        <div class="flex flex-wrap gap-1.5 sm:gap-2 self-start lg:self-auto" id="chipsR" role="group" aria-label="Pilih wilayah Jakarta"></div>
+        <!-- Chips Pemilihan Wilayah (Sejajar Rapi 1 Baris Penuh, Bebas Loncat/Patah Baris) -->
+        <div class="flex flex-wrap items-center gap-2 pt-1 select-none" id="chipsR" role="group" aria-label="Pilih wilayah Jakarta"></div>
     </div>
 
     <!-- KPI Strip (4 Kolom dengan Card Lift & Micro Elevation) -->

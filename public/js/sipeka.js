@@ -381,9 +381,10 @@ function renderRingkasanData(S, wilayah) {
 function drawR() {
     const chipsEl = document.getElementById('chipsR');
     if (chipsEl) {
-        chipsEl.innerHTML = KEYS.map(k =>
-            `<button class="chip px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${k === selR ? 'on' : 'bg-surface text-mut'}" data-k="${k}">${k === 'Semua' ? 'Seluruh DKI' : 'Jakarta ' + k}</button>`
-        ).join('');
+        chipsEl.innerHTML = KEYS.map(k => {
+            const active = k === selR;
+            return `<button class="chip px-4 py-2 rounded-2xl text-xs font-bold transition-all duration-200 active:scale-95 whitespace-nowrap ${active ? 'on bg-acc text-white shadow-md shadow-acc/25 scale-[1.02]' : 'bg-surface/80 text-mut border border-line hover:border-ink hover:text-ink'}" data-k="${k}">${k === 'Semua' ? 'Seluruh DKI' : 'Jakarta ' + k}</button>`;
+        }).join('');
         chipsEl.onclick = e => {
             const b = e.target.closest('.chip');
             if (b) { selR = b.dataset.k; drawR(); }
@@ -529,9 +530,19 @@ function setTimeframe(tf) {
         btn.classList.toggle('on', active);
         btn.classList.toggle('bg-acc', active);
         btn.classList.toggle('text-white', active);
-        btn.classList.toggle('shadow-xs', active);
+        btn.classList.toggle('shadow-md', active);
+        btn.classList.toggle('shadow-acc/25', active);
+        btn.classList.toggle('scale-[1.02]', active);
+
+        btn.classList.toggle('bg-surface/70', !active);
         btn.classList.toggle('text-mut', !active);
-        btn.classList.toggle('hover:text-ink', !active);
+        btn.classList.toggle('border', !active);
+        btn.classList.toggle('border-line/60', !active);
+
+        const badge = btn.querySelector('.tf-badge');
+        if (badge) {
+            badge.className = `tf-badge text-[10px] font-semibold px-1.5 py-0.5 rounded-md transition ${active ? 'bg-white/20 text-white opacity-95' : 'bg-ink/5 text-mut opacity-80'}`;
+        }
     });
 
     const thAvg = document.getElementById('thAvg');
