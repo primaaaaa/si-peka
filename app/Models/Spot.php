@@ -49,4 +49,20 @@ class Spot extends Model
     {
         return $this->hasMany(Laporan::class, 'id_spot', 'id_spot');
     }
+
+    /**
+     * Relasi ke histori/log prediksi machine learning di titik ini.
+     */
+    public function prediksis()
+    {
+        return $this->hasMany(Prediksi::class, 'id_spot', 'id_spot');
+    }
+
+    /**
+     * Relasi ke variasi alias nama fitur model machine learning (2.991 nama titik historis).
+     */
+    public function aliases()
+    {
+        return $this->hasMany(SpotAlias::class, 'id_spot', 'id_spot');
+    }
 }

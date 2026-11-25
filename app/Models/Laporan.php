@@ -16,6 +16,7 @@ class Laporan extends Model
         'id_spot',
         'spot_name',
         'wilayah',
+        'petugas_id',
         'petugas',
         'volume_ton',
         'ritase',
@@ -37,5 +38,13 @@ class Laporan extends Model
     public function spot(): BelongsTo
     {
         return $this->belongsTo(Spot::class, 'id_spot', 'id_spot');
+    }
+
+    /**
+     * Relasi ke profil petugas pelapor.
+     */
+    public function petugasRel(): BelongsTo
+    {
+        return $this->belongsTo(Petugas::class, 'petugas_id', 'id');
     }
 }
