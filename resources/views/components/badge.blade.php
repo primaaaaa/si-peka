@@ -13,7 +13,7 @@ $classes = match($variant) {
 };
 
 $dotColor = match($variant) {
-    'siaga' => 'bg-acc radar-beacon',
+    'siaga' => 'bg-acc',
     'waspada' => 'bg-amber-500',
     'normal', 'terverifikasi', 'aktif' => 'bg-emerald-600',
     'info', 'pending' => 'bg-blue-500',

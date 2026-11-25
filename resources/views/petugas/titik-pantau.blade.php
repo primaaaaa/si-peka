@@ -32,7 +32,7 @@
 
             <div class="text-xs text-mut font-medium flex items-center gap-2 self-start sm:self-auto">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border border-line">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                     <span>Monitoring <strong class="text-ink font-bold">{{ $totalSpots }} Titik</strong></span>
                 </span>
             </div>
@@ -153,6 +153,9 @@
             </div>
         @endforeach
     </div>
+
+    <!-- Lazy Loading Sentinel (Auto Scroll Trigger) -->
+    <div id="spotLazySentinel" class="h-4 w-full pointer-events-none opacity-0"></div>
 
     <!-- Kontrol Pagination Titik Pantau -->
     <div id="spotPaginationBar" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">

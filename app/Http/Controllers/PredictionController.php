@@ -85,12 +85,40 @@ class PredictionController extends Controller
         }
     }
 
-    public function spots(): JsonResponse
+    public function spots(Request $request): JsonResponse
     {
-        $spots = $this->predictionService->getAllSpotsWithForecast();
+        $page = $request->query('page');
+        $offset = $request->query('offset');
+        $limit = (int) $request->query('limit', $request->query('per_page', 24));
+        $wilayah = $request->query('wilayah');
+        $q = $request->query('q');
+        $all = filter_var($request->query('all', false), FILTER_VALIDATE_BOOLEAN);
+
+        // Jika dipanggil tanpa parameter pagination/filter atau eksplisit all=true, kembalikan semua titik (backward-compat)
+        if ($all || ($page === null && $offset === null && ! $request->has('wilayah') && ! $request->has('q'))) {
+            $spots = $this->predictionService->getAllSpotsWithForecast();
+
+            return response()
+                ->json(['total' => count($spots), 'data' => $spots])
+                ->header('Cache-Control', 'public, max-age=300');
+        }
+
+        $limit = max(1, min(100, $limit));
+        if ($offset !== null) {
+            $calculatedOffset = max(0, (int) $offset);
+        } elseif ($page !== null) {
+            $calculatedOffset = max(0, ((int) $page - 1) * $limit);
+        } else {
+            $calculatedOffset = 0;
+        }
+
+        $result = $this->predictionService->getPaginatedSpotsWithForecast([
+            'wilayah' => is_string($wilayah) ? $wilayah : null,
+            'q' => is_string($q) ? $q : null,
+        ], $calculatedOffset, $limit);
 
         return response()
-            ->json(['total' => count($spots), 'data' => $spots])
-            ->header('Cache-Control', 'public, max-age=300');
+            ->json($result)
+            ->header('Cache-Control', 'public, max-age=60');
     }
 }

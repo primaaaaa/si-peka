@@ -304,6 +304,134 @@ class PredictionService
     }
 
     /**
+     * Ambil sebagian titik secara paginasi (lazy-loading) dengan filter wilayah & pencarian.
+     *
+     * @param  array{wilayah?: string|null, q?: string|null}  $filters
+     * @return array{success: bool, total_all: int, total: int, offset: int, limit: int, has_more: bool, data: array<int, array<string, mixed>>}
+     */
+    public function getPaginatedSpotsWithForecast(array $filters = [], int $offset = 0, int $limit = 24): array
+    {
+        $wilayah = trim((string) ($filters['wilayah'] ?? ''));
+        $q = trim((string) ($filters['q'] ?? ''));
+
+        $totalAll = 0;
+        $totalFiltered = 0;
+        $spots = collect();
+
+        try {
+            $totalAll = \App\Models\Spot::count();
+            if ($totalAll > 0) {
+                $query = \App\Models\Spot::query();
+
+                if ($wilayah !== '' && strtoupper($wilayah) !== 'SEMUA') {
+                    $normWil = trim((string) preg_replace('/(KOTA\s+ADM(INISTRASI)?\.?\s*|JAKARTA\s*|DKI\s*)/i', '', $wilayah));
+                    $query->where(function ($w) use ($normWil, $wilayah): void {
+                        $w->where('wilayah_grup', 'LIKE', "%{$normWil}%")
+                            ->orWhere('kab', 'LIKE', "%{$normWil}%")
+                            ->orWhere('wilayah_grup', 'LIKE', "%{$wilayah}%");
+                    });
+                }
+
+                if ($q !== '') {
+                    $query->where(function ($sub) use ($q): void {
+                        $sub->where('lps', 'LIKE', "%{$q}%")
+                            ->orWhere('kel', 'LIKE', "%{$q}%")
+                            ->orWhere('kec', 'LIKE', "%{$q}%")
+                            ->orWhere('kab', 'LIKE', "%{$q}%");
+                    });
+                }
+
+                $totalFiltered = (clone $query)->count();
+                $spots = $query->orderBy('id_spot')->skip($offset)->take($limit)->get();
+            }
+        } catch (\Throwable) {
+            // DB error / fallback
+        }
+
+        // Fallback jika database belum ada data atau offline
+        if ($spots->isEmpty() && $totalAll === 0) {
+            $all = collect($this->getAllSpotsWithForecast());
+            $totalAll = $all->count();
+
+            $filtered = $all->filter(function (array $s) use ($wilayah, $q): bool {
+                if ($wilayah !== '' && strtoupper($wilayah) !== 'SEMUA') {
+                    $normWil = trim((string) preg_replace('/(KOTA\s+ADM(INISTRASI)?\.?\s*|JAKARTA\s*|DKI\s*)/i', '', $wilayah));
+                    $spotWil = $s['wilayah_grup'] ?? $s['kab'] ?? '';
+                    if (stripos($spotWil, $normWil) === false && stripos($spotWil, $wilayah) === false) {
+                        return false;
+                    }
+                }
+                if ($q !== '') {
+                    $haystack = ($s['lps'] ?? '') . ' ' . ($s['kel'] ?? '') . ' ' . ($s['kec'] ?? '') . ' ' . ($s['kab'] ?? '');
+                    if (stripos($haystack, $q) === false) {
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+            $totalFiltered = $filtered->count();
+            $data = $filtered->slice($offset, $limit)->values()->all();
+
+            return [
+                'success' => true,
+                'total_all' => $totalAll,
+                'total' => $totalFiltered,
+                'offset' => $offset,
+                'limit' => $limit,
+                'has_more' => ($offset + count($data)) < $totalFiltered,
+                'data' => $data,
+            ];
+        }
+
+        $forecastMap = $this->getPhbV3ForecastMap();
+
+        $data = $spots->map(function (object $spot) use ($forecastMap): array {
+            $spotId = isset($spot->id_spot) ? (int) $spot->id_spot : null;
+            $spotKey = strtoupper(trim((string) ($spot->lps ?? '')));
+            $fc = ($spotId !== null && isset($forecastMap['by_id'][$spotId]))
+                ? $forecastMap['by_id'][$spotId]
+                : ($forecastMap['by_name'][$spotKey] ?? null);
+
+            $predM3 = isset($fc['prediksi_hari_pertama_m3'])
+                ? round((float) $fc['prediksi_hari_pertama_m3'], 2)
+                : (isset($fc['rata_prediksi_harian_m3']) ? round((float) $fc['rata_prediksi_harian_m3'], 2) : 1.1);
+
+            $status = $predM3 >= 2.2 ? 'siaga' : ($predM3 >= 1.5 ? 'waspada' : 'normal');
+
+            return [
+                'id_spot' => $spot->id_spot,
+                'wilayah_grup' => $spot->wilayah_grup ?? 'DKI JAKARTA',
+                'lps' => $spot->lps ?? 'Saluran Air',
+                'kab' => $spot->kab ?? 'Jakarta',
+                'kec' => $spot->kec ?? '',
+                'kel' => $spot->kel ?? '',
+                'status_lahan' => $spot->status_lahan ?? 'Pemda',
+                'luas_lahan' => $spot->luas_lahan ?? 0,
+                'alat_berat' => $spot->alat_berat ?? 'Tidak',
+                'nama_koordinator' => $spot->nama_koordinator ?? 'Tim UPK BA',
+                'lat' => $spot->lat !== null ? (float) $spot->lat : -6.2088,
+                'lng' => $spot->lng !== null ? (float) $spot->lng : 106.8456,
+                'ml_prediksi_m3' => $predM3,
+                'ml_status' => $status,
+                'ml_truk' => max(1, (int) ceil($predM3 / 16)),
+                'ml_beban_persen' => min(98, max(12, (int) round(($predM3 / 4.0) * 100))),
+            ];
+        })->values()->all();
+
+        return [
+            'success' => true,
+            'total_all' => $totalAll,
+            'total' => $totalFiltered,
+            'offset' => $offset,
+            'limit' => $limit,
+            'has_more' => ($offset + count($data)) < $totalFiltered,
+            'data' => $data,
+        ];
+    }
+
+    /**
      * Muat peta prediksi 974 titik PHB v3 hasil export model (.h5 / .pkl).
      *
      * @return array{by_id: array<int, array<string, mixed>>, by_name: array<string, array<string, mixed>>, model_version: string|null}

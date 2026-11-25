@@ -62,5 +62,59 @@ class PredictionIntegrationTest extends TestCase
         $spots = $this->getJson('/ml/spots');
         $spots->assertStatus(200)
             ->assertJsonPath('total', 974);
+
+        // Test endpoint lazy-loading paginasi spot
+        $paginated = $this->getJson('/ml/spots?offset=0&limit=12');
+        $paginated->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('limit', 12)
+            ->assertJsonPath('offset', 0)
+            ->assertJsonPath('has_more', true)
+            ->assertJsonCount(12, 'data');
+
+        $filteredWil = $this->getJson('/ml/spots?wilayah=JAKARTA+PUSAT&limit=5');
+        $filteredWil->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonCount(5, 'data');
+    }
+
+    public function test_lazy_loading_spots_pagination_and_search(): void
+    {
+        // 1. Ambil halaman kedua (offset=12, limit=24)
+        $chunk = $this->getJson('/ml/spots?offset=12&limit=24');
+        $chunk->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('offset', 12)
+            ->assertJsonPath('limit', 24)
+            ->assertJsonPath('has_more', true)
+            ->assertJsonCount(24, 'data')
+            ->assertJsonStructure([
+                'success',
+                'total_all',
+                'total',
+                'offset',
+                'limit',
+                'has_more',
+                'data' => [
+                    '*' => [
+                        'id_spot',
+                        'wilayah_grup',
+                        'lps',
+                        'nama_koordinator',
+                        'lat',
+                        'lng',
+                        'ml_prediksi_m3',
+                        'ml_status',
+                        'ml_truk',
+                        'ml_beban_persen',
+                    ],
+                ],
+            ]);
+
+        // 2. Pencarian kata kunci (q=Saluran)
+        $search = $this->getJson('/ml/spots?q=Saluran&limit=5');
+        $search->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonCount(5, 'data');
     }
 }

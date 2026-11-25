@@ -1,5 +1,5 @@
 <!-- Sidebar desktop -->
-<aside class="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col justify-between p-5 border-r border-line z-30 select-none shadow-sm" style="background:color-mix(in srgb,var(--panel) 86%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)">
+<aside class="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col justify-between p-5 border-r border-line z-30 select-none shadow-sm glass-sidebar">
     <div>
         <!-- Logo & Brand Header -->
         <div class="flex items-center justify-between mb-6 pb-4 border-b border-line">

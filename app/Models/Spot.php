@@ -41,4 +41,12 @@ class Spot extends Model
         'lat' => 'decimal:8',
         'lng' => 'decimal:8',
     ];
+
+    /**
+     * Relasi ke laporan observasi dan pengangkutan di titik ini.
+     */
+    public function laporans()
+    {
+        return $this->hasMany(Laporan::class, 'id_spot', 'id_spot');
+    }
 }

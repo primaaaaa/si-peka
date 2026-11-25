@@ -1,5 +1,5 @@
 <!-- Header mobile (Optimized for iOS notch & modern Android) -->
-<header class="lg:hidden sticky top-0 z-40 flex items-center justify-between px-4 py-3 border-b border-line shadow-xs" style="padding-top:max(0.75rem, env(safe-area-inset-top));background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);">
+<header class="lg:hidden sticky top-0 z-40 flex items-center justify-between px-4 py-3 border-b border-line shadow-xs glass-header-mobile">
     <div class="flex items-center gap-2.5">
         <img src="{{ asset('img/logo-sipeka.png') }}" alt="SiPeka Logo" class="logo-sipeka w-8 h-8 rounded-xl object-contain shrink-0">
         <div>

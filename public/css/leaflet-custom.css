@@ -1,0 +1,41 @@
+/**
+ * SiPeka Design System - Leaflet GIS Map Styling
+ * Custom theme, popups, and marker styles for Leaflet Maps
+ */
+
+.leaflet-container {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    background: #E8EFEA !important;
+}
+
+.leaflet-popup-content-wrapper {
+    background: var(--panel) !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.12) !important;
+    padding: 2px !important;
+}
+
+.leaflet-popup-tip {
+    background: var(--panel) !important;
+}
+
+.leaflet-bar {
+    border: 1px solid var(--line) !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06) !important;
+}
+
+.leaflet-bar a {
+    background-color: var(--panel) !important;
+    color: var(--ink) !important;
+    border-bottom: 1px solid var(--line) !important;
+    transition: all .15s ease !important;
+}
+
+.leaflet-bar a:hover {
+    background-color: var(--surface) !important;
+    color: var(--acc) !important;
+}

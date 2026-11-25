@@ -9,16 +9,25 @@ let currentRole = 'petugas'; // 'petugas' or 'admin'
 let currentTimeframe = 'daily'; // 'daily' (7 hari), 'weekly' (4 pekan), 'monthly' (6 bulan)
 let selR = 'Semua';
 let selM = 'Pusat';
-let raf;
 let currentMapMode = 'gis'; // 'gis' (Peta Nyata Leaflet) or 'schematic' (Skematik Vektor)
 let leafletMap = null;
 let gisMarkersGroup = null;
-let gisTruckMarker = null;
-let gisTruckRaf = null;
 let gisStopMarkers = [];
 let fastApiOnline = false;
 const FASTAPI_BASE_URL = 'http://127.0.0.1:8000';
-const SIPEKA_ML_CFG = window.SIPEKA_ML || {};
+function resolveSipekaConfig() {
+    const dataEl = document.getElementById('sipeka-ml-data');
+    if (dataEl && dataEl.textContent) {
+        try {
+            return JSON.parse(dataEl.textContent);
+        } catch (e) {
+            console.warn('Gagal membaca data konfigurasi sipeka-ml-data:', e);
+        }
+    }
+    return window.SIPEKA_ML || {};
+}
+const SIPEKA_ML_CFG = resolveSipekaConfig();
+window.SIPEKA_ML = SIPEKA_ML_CFG;
 const mlDailyCache = {};
 const mlSummaryCache = {};
 
@@ -64,9 +73,15 @@ const f0 = n => Math.round(n).toLocaleString('id-ID');
 const dFmt = (d, o) => d.toLocaleDateString('id-ID', o || { day: 'numeric', month: 'short' });
 const trk = t => Math.max(1, Math.ceil(t / 16));
 
+// Helper for clean relative API endpoints (works seamlessly across localhost, 127.0.0.1, or Laragon virtual hosts)
+function getEndpoint(name, fallback) {
+    const raw = (SIPEKA_ML_CFG.endpoints && SIPEKA_ML_CFG.endpoints[name]) || fallback;
+    return String(raw).replace(/^https?:\/\/[^\/]+/, '');
+}
+
 // --- ML Engine / FastAPI Auto-Detection ---
 async function checkFastApiConnection() {
-    const healthUrl = (SIPEKA_ML_CFG.endpoints && SIPEKA_ML_CFG.endpoints.health) || '/ml/health';
+    const healthUrl = getEndpoint('health', '/ml/health');
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 2000);
@@ -94,7 +109,7 @@ async function fetchDailySeries(k, timeframe = 'daily') {
     const cacheKey = `${k}|${timeframe}`;
     if (mlDailyCache[cacheKey]) return mlDailyCache[cacheKey];
 
-    const baseUrl = (SIPEKA_ML_CFG.endpoints && SIPEKA_ML_CFG.endpoints.daily) || '/ml/predict/daily';
+    const baseUrl = getEndpoint('daily', '/ml/predict/daily');
     try {
         const res = await fetch(`${baseUrl}?wilayah=${encodeURIComponent(k)}&timeframe=${encodeURIComponent(timeframe)}`);
         if (res.ok) {
@@ -114,7 +129,7 @@ async function fetchDailySeries(k, timeframe = 'daily') {
 async function fetchPredictionSummary(timeframe = 'daily') {
     if (mlSummaryCache[timeframe]) return mlSummaryCache[timeframe];
 
-    const baseUrl = (SIPEKA_ML_CFG.endpoints && SIPEKA_ML_CFG.endpoints.summary) || '/ml/predict/summary';
+    const baseUrl = getEndpoint('summary', '/ml/predict/summary');
     try {
         const res = await fetch(`${baseUrl}?timeframe=${encodeURIComponent(timeframe)}`);
         if (res.ok) {
@@ -140,8 +155,7 @@ function updateFastApiUI(online, label) {
 
     if (online) {
         indicator.innerHTML = `
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            <span class="inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
         `;
         title.textContent = 'FastAPI Online';
         badge.className = 'text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20';
@@ -212,8 +226,6 @@ function go(t) {
 
     const activeView = document.getElementById('v-' + t);
     if (activeView) {
-        // Force DOM reflow so the cascading top-to-bottom animation plays fresh on every tab click
-        void activeView.offsetWidth;
         activeView.classList.add('on');
     }
 
@@ -225,11 +237,25 @@ function go(t) {
         history.replaceState(null, '', '#' + t);
     }
 
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
 
     if (t === 'ringkasan') drawR();
     if (t === 'prediksi') drawP();
-    if (t === 'titik-pantau' || t === 'master-lokasi') ensureAllSpotsLoaded();
+    if (t === 'titik-pantau') {
+        // Tab titik-pantau menggunakan lazy loading. Titik awal (12 titik) sudah di-render oleh Blade.
+        // Hanya muat jika grid kosong (misal setelah reset filter).
+        const grid = document.getElementById('spotCardsGrid');
+        if (grid && grid.children.length === 0) {
+            fetchAndResetSpotGrid();
+        }
+    }
+    if (t === 'master-lokasi') {
+        if (SIPEKA_ALL_SPOTS.length > 0) {
+            renderAdminSpotsPage();
+        } else {
+            ensureAllSpotsLoaded().then(() => renderAdminSpotsPage());
+        }
+    }
     if (t === 'laporan') ensureAllSpotsLoaded().then(() => populateSpotSelects('lap'));
     if (t === 'rute') {
         drawM();
@@ -243,9 +269,6 @@ function go(t) {
                 leafletMap.invalidateSize();
             }
         }, 150);
-    } else {
-        if (gisTruckRaf) cancelAnimationFrame(gisTruckRaf);
-        if (raf) cancelAnimationFrame(raf);
     }
 }
 
@@ -337,19 +360,10 @@ function renderBottomNav(role) {
     }
 }
 
-// --- Smooth Easing Counter ---
+// --- Instant Fast Counter (Zero-Latency Rendering) ---
 function count(id, to) {
     const el = document.getElementById(id);
-    if (!el) return;
-    const t0 = performance.now();
-    const D = 700;
-    (function s(t) {
-        const p = Math.min(1, (t - t0) / D);
-        // Cubic ease out curve
-        const e = 1 - Math.pow(1 - p, 3);
-        el.textContent = f0(to * e);
-        if (p < 1) requestAnimationFrame(s);
-    })(t0);
+    if (el) el.textContent = f0(to);
 }
 
 // --- View: Ringkasan ---
@@ -383,27 +397,32 @@ function drawR() {
     if (chipsEl) {
         chipsEl.innerHTML = KEYS.map(k => {
             const active = k === selR;
-            return `<button class="chip px-4 py-2 rounded-2xl text-xs font-bold transition-all duration-200 active:scale-95 whitespace-nowrap ${active ? 'on bg-acc text-white shadow-md shadow-acc/25 scale-[1.02]' : 'bg-surface/80 text-mut border border-line hover:border-ink hover:text-ink'}" data-k="${k}">${k === 'Semua' ? 'Seluruh DKI' : 'Jakarta ' + k}</button>`;
+            return `<button type="button" class="chip px-4 py-2 rounded-2xl text-xs font-bold transition-all duration-200 active:scale-95 whitespace-nowrap ${active ? 'on bg-acc text-white shadow-md shadow-acc/25' : 'bg-surface/80 text-mut border border-line hover:border-ink hover:text-ink'}" data-k="${k}">${k === 'Semua' ? 'Seluruh DKI' : 'Jakarta ' + k}</button>`;
         }).join('');
         chipsEl.onclick = e => {
             const b = e.target.closest('.chip');
-            if (b) { selR = b.dataset.k; drawR(); }
+            if (b && b.dataset.k) {
+                selR = b.dataset.k;
+                drawR();
+            }
         };
     }
 
     const reqId = ++drawRSeq;
     const activeRegion = selR;
     const cached = mlDailyCache[`${activeRegion}|daily`];
-    if (cached) {
-        renderRingkasanData(cached, activeRegion);
-        return;
-    }
 
-    fetchDailySeries(activeRegion, 'daily').then(S => {
-        if (reqId === drawRSeq && selR === activeRegion) {
-            renderRingkasanData(S, activeRegion);
-        }
-    });
+    // Responsive: render immediately with cached or calibrated series
+    const instantData = cached || series(activeRegion, 'daily');
+    renderRingkasanData(instantData, activeRegion);
+
+    if (!cached) {
+        fetchDailySeries(activeRegion, 'daily').then(S => {
+            if (reqId === drawRSeq && selR === activeRegion && S) {
+                renderRingkasanData(S, activeRegion);
+            }
+        });
+    }
 }
 
 function chart(S) {
@@ -457,11 +476,7 @@ function chart(S) {
         `<path class="fade-p" d="${band}" fill="url(#bandGrad)"/>` +
         `<path class="line-h" pathLength="1" d="${path(hist, 0)}" fill="none" stroke="var(--grn)" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>` +
         `<path class="fade-p" d="${path(pred, 29)}" fill="none" stroke="var(--acc)" stroke-width="2.8" stroke-dasharray="6 5" stroke-linecap="round"/>` +
-        `<circle id="dot" r="6" cx="-20" cy="-20" fill="var(--panel)" stroke="var(--acc)" stroke-width="3" filter="drop-shadow(0 2px 6px rgba(234,88,12,0.4))"/>`;
-
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        document.querySelectorAll('#chart .line-h,#chart .fade-p').forEach(e => e.classList.add('go'));
-    }));
+        `<circle id="dot" r="6" cx="-20" cy="-20" fill="var(--panel)" stroke="var(--acc)" stroke-width="3"/>`;
 
     // Tooltip interaction
     const tip = document.getElementById('tip'), dot = document.getElementById('dot');
@@ -504,18 +519,15 @@ function week(S) {
 
     el.innerHTML = order.map(i => {
         const isMax = avg[i] === mx;
+        const barHeight = Math.max(6, Math.round(((avg[i] - mn * .8) / (mx - mn * .8) * 100) * 0.78));
         return `
             <div class="flex-1 flex flex-col items-center justify-end h-full gap-2 group">
                 <span class="text-[10px] text-mut num font-bold opacity-80 group-hover:opacity-100">${f0(avg[i])}</span>
-                <div class="bar w-full rounded-t-xl transition-all shadow-xs" data-h="${(avg[i] - mn * .8) / (mx - mn * .8) * 100}" style="background:${isMax ? 'var(--acc)' : 'var(--grn)'};opacity:${isMax ? 1 : .65}"></div>
+                <div class="bar w-full rounded-t-xl shadow-xs" style="height:${barHeight}%;background:${isMax ? 'var(--acc)' : 'var(--grn)'};opacity:${isMax ? 1 : .65}"></div>
                 <span class="text-xs font-bold ${isMax ? 'text-acc' : 'text-mut'}">${DAYS[i]}</span>
             </div>
         `;
     }).join('');
-
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        el.querySelectorAll('.bar').forEach(b => b.style.height = b.dataset.h * .78 + '%');
-    }));
 
     const top = DAYS_FULL[avg.indexOf(mx)];
     const noteEl = document.getElementById('weekNote');
@@ -581,7 +593,7 @@ function renderPrediksiTable(rows) {
                 <td class="p-4 text-right num text-mut font-semibold">${r.pCount || (r.t * 3)} orang</td>
                 <td class="p-4">
                     <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border" style="background:color-mix(in srgb, ${statusColor} 12%, transparent); color:${statusColor}; border-color:${statusColor}">
-                        <i class="w-1.5 h-1.5 rounded-full ${isSiaga ? 'radar-beacon' : ''}" style="background:${statusColor}"></i>
+                        <i class="w-1.5 h-1.5 rounded-full" style="background:${statusColor}"></i>
                         ${statusLabel}
                     </span>
                 </td>
@@ -768,7 +780,6 @@ function setMapMode(mode) {
                 schCont.classList.remove('flex');
             }
             if (hint) hint.textContent = '💡 Klik nomor pin di peta untuk info titik aliran sungai & ritase muatan';
-            if (raf) cancelAnimationFrame(raf);
             drawGisMap();
             setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 120);
         } else {
@@ -780,13 +791,12 @@ function setMapMode(mode) {
                 schCont.classList.add('flex');
             }
             if (hint) hint.textContent = 'Indikator titik: 1 - 4 urutan pengambilan sampah skematik';
-            if (gisTruckRaf) cancelAnimationFrame(gisTruckRaf);
             drawSchematicMap();
         }
     }
 }
 
-// Distance helper for smooth geospatial truck animation
+// Distance helper for geospatial path calculation
 function distBetweenPoints(p1, p2) {
     const dx = (p2[1] - p1[1]) * Math.cos((p1[0] + p2[0]) * Math.PI / 360);
     const dy = p2[0] - p1[0];
@@ -795,12 +805,11 @@ function distBetweenPoints(p1, p2) {
 
 function getRouteDataForRegion(regionKey) {
     const baseRoute = GIS_ROUTES[regionKey] || GIS_ROUTES['Pusat'];
-    const regionFilter = regionKey.toUpperCase();
     const candidates = SIPEKA_ALL_SPOTS.filter(s => {
-        const wil = String(s.wilayah_grup || s.kab || '').toUpperCase();
+        const wil = s.wilayah_grup || s.kab || '';
         const lat = Number(s.lat);
         const lng = Number(s.lng);
-        return wil.includes(regionFilter) && Number.isFinite(lat) && Number.isFinite(lng) && lat < -5.8 && lat > -6.5 && lng > 106.5 && lng < 107.2;
+        return isWilayahMatch(wil, regionKey) && Number.isFinite(lat) && Number.isFinite(lng) && lat < -5.8 && lat > -6.5 && lng > 106.5 && lng < 107.2;
     });
 
     if (candidates.length === 0) {
@@ -873,8 +882,6 @@ function drawGisMap() {
         gisMarkersGroup.clearLayers();
     }
 
-    if (gisTruckRaf) cancelAnimationFrame(gisTruckRaf);
-
     const r = getRouteDataForRegion(selM);
     const pathCoords = [
         ...r.stops.map(s => [s.lat, s.lng]),
@@ -939,7 +946,6 @@ function drawGisMap() {
         className: 'custom-tpst-marker',
         html: `
             <div class="relative flex items-center justify-center cursor-pointer">
-                <span class="animate-ping absolute inline-flex h-8 w-8 rounded-full bg-emerald-400 opacity-60"></span>
                 <span class="relative w-9 h-9 rounded-2xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shadow-lg border-2 border-white">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -965,61 +971,6 @@ function drawGisMap() {
         </div>
     `);
 
-    // Animated truck marker moving along pathCoords
-    const truckIcon = L.divIcon({
-        className: 'custom-truck-marker',
-        html: `
-            <div class="w-8 h-8 rounded-full bg-[#14211C] text-white flex items-center justify-center shadow-xl border-2 border-white ring-2 ring-black/15">
-                <svg class="w-4 h-4 fill-white" viewBox="0 0 24 24">
-                    <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-2 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
-                </svg>
-            </div>
-        `,
-        iconSize: [32, 32],
-        iconAnchor: [16, 16]
-    });
-
-    gisTruckMarker = L.marker(pathCoords[0], { icon: truckIcon }).addTo(gisMarkersGroup);
-
-    // Calculate segment distances
-    const cumDists = [0];
-    let totalDist = 0;
-    for (let i = 0; i < pathCoords.length - 1; i++) {
-        const d = distBetweenPoints(pathCoords[i], pathCoords[i + 1]);
-        totalDist += d;
-        cumDists.push(totalDist);
-    }
-
-    const animDuration = 11000;
-    const t0 = performance.now();
-    let lastDrawTs = 0;
-
-    (function loopTruck(t) {
-        if (!gisTruckMarker) return;
-        gisTruckRaf = requestAnimationFrame(loopTruck);
-        if (document.hidden || t - lastDrawTs < 55) return;
-        lastDrawTs = t;
-
-        const progress = ((t - t0) % animDuration) / animDuration;
-        const curDist = progress * totalDist;
-
-        let segIdx = 0;
-        while (segIdx < cumDists.length - 1 && cumDists[segIdx + 1] < curDist) {
-            segIdx++;
-        }
-
-        const p1 = pathCoords[segIdx];
-        const p2 = pathCoords[segIdx + 1] || p1;
-        const segStartDist = cumDists[segIdx];
-        const segLen = (cumDists[segIdx + 1] || totalDist) - segStartDist;
-        const ratio = segLen > 0 ? (curDist - segStartDist) / segLen : 0;
-
-        const curLat = p1[0] + (p2[0] - p1[0]) * ratio;
-        const curLng = p1[1] + (p2[1] - p1[1]) * ratio;
-
-        gisTruckMarker.setLatLng([curLat, curLng]);
-    })(t0);
-
     // Fit map bounds cleanly with comfortable padding
     leafletMap.fitBounds(mainLine.getBounds(), {
         padding: [35, 35],
@@ -1037,31 +988,16 @@ function drawSchematicMap() {
     for (const [k, z] of Object.entries(ZONES)) {
         g += `<rect class="zone ${k === selM ? 'on' : ''}" x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" rx="24"/><text x="${z[0] + z[2] / 2}" y="${z[1] + z[3] - 12}" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="800">${k}</text>`;
     }
-    g += `<path d="${d}" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" class="flow"/><path id="rp" d="${d}" fill="none" stroke="none"/>`;
+    g += `<path d="${d}" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path id="rp" d="${d}" fill="none" stroke="none"/>`;
 
     R.s.forEach((s, i) => {
         g += `<circle cx="${s[1][0]}" cy="${s[1][1]}" r="13" fill="var(--panel)" stroke="var(--acc)" stroke-width="2.8"/><text x="${s[1][0]}" y="${s[1][1] + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">${i + 1}</text>`;
     });
 
     g += `<g transform="translate(${TPST[0]} ${TPST[1]})"><rect x="-24" y="-16" width="48" height="32" rx="10" fill="var(--grn)"/><path d="M-9 6l4-9 4 9m-7-3h6M4 6v-9h5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><text x="${TPST[0]}" y="${TPST[1] + 32}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">TPST Bantargebang</text>`;
-    g += `<g id="truck"><circle r="12" fill="var(--ink)" filter="drop-shadow(0 2px 5px rgba(0,0,0,0.3))"/><path d="M-7 3h8V-4h-5l-3 4zM1 -3h4l2 4v2H1z" fill="var(--bg)"/></g>`;
 
     const mapEl = document.getElementById('map');
     if (mapEl) mapEl.innerHTML = g;
-
-    const p = document.getElementById('rp');
-    const tr = document.getElementById('truck');
-    if (p && tr) {
-        const L = p.getTotalLength();
-        if (raf) cancelAnimationFrame(raf);
-        const t0 = performance.now();
-        (function s(t) {
-            const q = ((t - t0) / 7500) % 1;
-            const pt = p.getPointAtLength(q * L);
-            tr.setAttribute('transform', `translate(${pt.x} ${pt.y})`);
-            raf = requestAnimationFrame(s);
-        })(t0);
-    }
 }
 
 // Main View Router for Rute
@@ -1069,11 +1005,11 @@ function drawM() {
     const chipsM = document.getElementById('chipsM');
     if (chipsM) {
         chipsM.innerHTML = Object.keys(WIL).map(k =>
-            `<button class="chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${k === selM ? 'on' : 'bg-surface text-mut'}" data-k="${k}">Jakarta ${k}</button>`
+            `<button type="button" class="chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${k === selM ? 'on bg-acc text-white shadow-xs' : 'bg-surface text-mut border border-line hover:border-ink hover:text-ink'}" data-k="${k}">Jakarta ${k}</button>`
         ).join('');
         chipsM.onclick = e => {
             const b = e.target.closest('.chip');
-            if (b) { selM = b.dataset.k; drawM(); }
+            if (b && b.dataset.k) { selM = b.dataset.k; drawM(); }
         };
     }
 
@@ -1249,19 +1185,24 @@ function showToast(msg, icon = 'info') {
     }, 3200);
 }
 
-// --- Interactive: Titik Pantau (Full 974 Spots + Lazy Fetch + Pagination) ---
+// --- Interactive: Titik Pantau (Server-Side Paginated Lazy Loading) ---
 let SIPEKA_ALL_SPOTS = Array.isArray(SIPEKA_ML_CFG.spots) ? SIPEKA_ML_CFG.spots : [];
 let spotsLoadPromise = null;
 const SPOT_PAGE_STEP = 24;
-let spotVisibleLimit = 12;
+let spotLoadedCount = Array.isArray(SIPEKA_ML_CFG.spots) ? SIPEKA_ML_CFG.spots.length : 12;
+let spotTotalAvailable = Number(SIPEKA_ML_CFG.totalSpots || 974);
 let spotActiveWilayah = 'SEMUA';
 let spotSearchQuery = '';
+let spotIsFetching = false;
+let spotHasMore = true;
+let spotSearchTimer = null;
+let spotIntersectionObserver = null;
 
 function ensureAllSpotsLoaded() {
-    if (SIPEKA_ALL_SPOTS.length > 0) return Promise.resolve(SIPEKA_ALL_SPOTS);
+    if (SIPEKA_ALL_SPOTS.length > 50) return Promise.resolve(SIPEKA_ALL_SPOTS);
     if (spotsLoadPromise) return spotsLoadPromise;
 
-    const spotsUrl = (SIPEKA_ML_CFG.endpoints && SIPEKA_ML_CFG.endpoints.spots) || '/ml/spots';
+    const spotsUrl = getEndpoint('spots', '/ml/spots') + '?all=true';
     spotsLoadPromise = fetch(spotsUrl)
         .then(res => (res.ok ? res.json() : null))
         .then(payload => {
@@ -1272,6 +1213,24 @@ function ensureAllSpotsLoaded() {
         })
         .catch(() => SIPEKA_ALL_SPOTS);
     return spotsLoadPromise;
+}
+
+function normalizeWilayah(str) {
+    if (!str) return '';
+    return String(str)
+        .toUpperCase()
+        .replace(/KOTA\s+ADM(INISTRASI)?\.?\s*/gi, '')
+        .replace(/JAKARTA\s*/gi, '')
+        .replace(/DKI\s*/gi, '')
+        .trim();
+}
+
+function isWilayahMatch(spotWilayah, targetWilayah) {
+    if (!targetWilayah || targetWilayah === 'SEMUA') return true;
+    const targetNorm = normalizeWilayah(targetWilayah);
+    if (!targetNorm || targetNorm === 'SEMUA') return true;
+    const spotNorm = normalizeWilayah(spotWilayah);
+    return spotNorm.includes(targetNorm) || targetNorm.includes(spotNorm);
 }
 
 function cleanKoordMeta(rawKoord) {
@@ -1342,7 +1301,7 @@ function buildSpotCardHtml(spot) {
                             <span class="${textCls}">${beban}% (${bebanText})</span>
                         </div>
                         <div class="w-full bg-line/60 h-1.5 rounded-full overflow-hidden">
-                            <div class="h-full rounded-full transition-all duration-500 ${dotCls}" style="width: ${beban}%"></div>
+                            <div class="h-full rounded-full ${dotCls}" style="width: ${beban}%"></div>
                         </div>
                     </div>
                 </div>
@@ -1378,73 +1337,193 @@ function buildSpotCardHtml(spot) {
     `;
 }
 
-function getFilteredSpots() {
-    return SIPEKA_ALL_SPOTS.filter(s => {
-        const wilMatch = spotActiveWilayah === 'SEMUA' || String(s.wilayah_grup || '').toUpperCase().includes(spotActiveWilayah);
-        if (!wilMatch) return false;
-        if (!spotSearchQuery) return true;
-        const name = String(s.lps || '').toLowerCase();
-        const kec = String(s.kec || '').toLowerCase();
-        const kel = String(s.kel || '').toLowerCase();
-        return name.includes(spotSearchQuery) || kec.includes(spotSearchQuery) || kel.includes(spotSearchQuery);
-    });
-}
-
-function renderSpotCardsPage() {
-    const grid = document.getElementById('spotCardsGrid');
-    if (!grid || SIPEKA_ALL_SPOTS.length === 0) return;
-
-    const filtered = getFilteredSpots();
-    const visible = filtered.slice(0, spotVisibleLimit);
-    grid.innerHTML = visible.length > 0
-        ? visible.map(buildSpotCardHtml).join('')
-        : '<div class="sm:col-span-2 lg:col-span-3 p-8 text-center rounded-3xl bg-panel border border-line text-sm text-mut">Tidak ada titik saluran yang sesuai dengan filter pencarian.</div>';
-
+function updateSpotPaginationUI(loaded, total, hasMore) {
     const infoEl = document.getElementById('spotPaginationInfo');
     const btnMore = document.getElementById('btnLoadMoreSpots');
     const btnAll = document.getElementById('btnShowAllSpots');
-    const remaining = Math.max(0, filtered.length - visible.length);
 
     if (infoEl) {
-        infoEl.textContent = `Menampilkan ${visible.length} dari ${filtered.length} titik` + (filtered.length !== SIPEKA_ALL_SPOTS.length ? ` (total ${SIPEKA_ALL_SPOTS.length} titik)` : '');
+        const filterNote = (spotActiveWilayah && spotActiveWilayah !== 'SEMUA') ? ` (${spotActiveWilayah})` : '';
+        infoEl.textContent = `Menampilkan ${loaded} dari ${total} titik${filterNote}`;
     }
+
     if (btnMore) {
-        btnMore.style.display = remaining > 0 ? '' : 'none';
-        btnMore.textContent = `Muat ${Math.min(SPOT_PAGE_STEP, remaining)} Titik Lagi`;
+        btnMore.style.display = hasMore ? '' : 'none';
+        btnMore.disabled = spotIsFetching;
+        btnMore.innerHTML = spotIsFetching
+            ? `<span class="inline-flex items-center gap-2"><svg class="w-3.5 h-3.5 animate-spin text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Memuat titik...</span>`
+            : `Muat ${Math.min(SPOT_PAGE_STEP, Math.max(1, total - loaded))} Titik Lagi`;
     }
+
     if (btnAll) {
-        btnAll.style.display = remaining > 0 ? '' : 'none';
+        btnAll.style.display = hasMore ? '' : 'none';
+        btnAll.disabled = spotIsFetching;
     }
 }
 
-function loadMoreSpots() {
-    ensureAllSpotsLoaded().then(() => {
-        spotVisibleLimit += SPOT_PAGE_STEP;
-        renderSpotCardsPage();
+async function loadMoreSpots(step = SPOT_PAGE_STEP) {
+    if (spotIsFetching || !spotHasMore) return;
+    spotIsFetching = true;
+    updateSpotPaginationUI(spotLoadedCount, spotTotalAvailable, spotHasMore);
+
+    const baseUrl = getEndpoint('spots', '/ml/spots');
+    const params = new URLSearchParams({
+        offset: spotLoadedCount,
+        limit: step,
     });
+    if (spotActiveWilayah && spotActiveWilayah !== 'SEMUA') {
+        params.set('wilayah', spotActiveWilayah);
+    }
+    if (spotSearchQuery) {
+        params.set('q', spotSearchQuery);
+    }
+
+    try {
+        const res = await fetch(`${baseUrl}?${params.toString()}`);
+        if (!res.ok) throw new Error('Gagal memuat titik pantau');
+        const payload = await res.json();
+
+        if (payload && Array.isArray(payload.data) && payload.data.length > 0) {
+            const grid = document.getElementById('spotCardsGrid');
+            if (grid) {
+                const html = payload.data.map(buildSpotCardHtml).join('');
+                grid.insertAdjacentHTML('beforeend', html);
+            }
+            spotLoadedCount += payload.data.length;
+            spotTotalAvailable = payload.total ?? spotTotalAvailable;
+            spotHasMore = Boolean(payload.has_more);
+        } else {
+            spotHasMore = false;
+        }
+    } catch (err) {
+        console.warn('Error lazy loading spots:', err);
+    } finally {
+        spotIsFetching = false;
+        updateSpotPaginationUI(spotLoadedCount, spotTotalAvailable, spotHasMore);
+    }
 }
 
-function loadAllSpots() {
-    ensureAllSpotsLoaded().then(() => {
-        spotVisibleLimit = Math.max(SPOT_PAGE_STEP, SIPEKA_ALL_SPOTS.length);
-        renderSpotCardsPage();
-    });
+async function loadAllSpots() {
+    if (spotIsFetching || !spotHasMore) return;
+    const btnAll = document.getElementById('btnShowAllSpots');
+    if (btnAll) btnAll.disabled = true;
+
+    // Muat bertahap per 48 titik agar browser tidak nge-freeze
+    while (spotHasMore && !document.hidden) {
+        await loadMoreSpots(48);
+        await new Promise(r => setTimeout(r, 60));
+        const currentTab = location.hash.slice(1) || 'ringkasan';
+        if (currentTab !== 'titik-pantau') break;
+    }
+
+    if (btnAll) btnAll.disabled = false;
 }
 
 function filterSpotCards() {
-    spotSearchQuery = document.getElementById('searchSpotInput')?.value.toLowerCase().trim() || '';
-    spotVisibleLimit = SPOT_PAGE_STEP;
-    ensureAllSpotsLoaded().then(() => renderSpotCardsPage());
+    clearTimeout(spotSearchTimer);
+    spotSearchTimer = setTimeout(() => {
+        const input = document.getElementById('searchSpotInput');
+        spotSearchQuery = input?.value.trim().toLowerCase() || '';
+        fetchAndResetSpotGrid();
+    }, 280);
 }
 
 function filterByWilayah(wil) {
     spotActiveWilayah = wil;
-    spotVisibleLimit = SPOT_PAGE_STEP;
+
+    // Update active styles chip filter
     document.querySelectorAll('.spot-filter-chip').forEach(c => {
-        const active = c.dataset.wil === wil;
-        c.className = `spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 whitespace-nowrap ${active ? 'bg-acc text-white border border-acc shadow-2xs' : 'bg-surface text-mut border border-line hover:border-ink'}`;
+        const chipWil = c.dataset.wil || '';
+        const active = chipWil === wil || isWilayahMatch(chipWil, wil);
+        c.className = `spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 whitespace-nowrap ${
+            active
+                ? 'bg-acc text-white border border-acc shadow-2xs'
+                : 'bg-surface text-mut border border-line hover:border-ink hover:text-ink'
+        }`;
     });
-    ensureAllSpotsLoaded().then(() => renderSpotCardsPage());
+
+    fetchAndResetSpotGrid();
+}
+
+async function fetchAndResetSpotGrid() {
+    const grid = document.getElementById('spotCardsGrid');
+    if (!grid) return;
+
+    spotIsFetching = true;
+    spotLoadedCount = 0;
+    spotHasMore = true;
+
+    grid.innerHTML = `
+        <div class="sm:col-span-2 lg:col-span-3 py-16 text-center text-mut text-xs sm:text-sm flex flex-col items-center justify-center gap-3">
+            <svg class="w-6 h-6 animate-spin text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+            <span class="font-medium">Memuat titik pantau ${spotActiveWilayah !== 'SEMUA' ? spotActiveWilayah : ''}...</span>
+        </div>
+    `;
+
+    updateSpotPaginationUI(0, spotTotalAvailable, true);
+
+    const baseUrl = getEndpoint('spots', '/ml/spots');
+    const params = new URLSearchParams({
+        offset: 0,
+        limit: SPOT_PAGE_STEP,
+    });
+    if (spotActiveWilayah && spotActiveWilayah !== 'SEMUA') {
+        params.set('wilayah', spotActiveWilayah);
+    }
+    if (spotSearchQuery) {
+        params.set('q', spotSearchQuery);
+    }
+
+    try {
+        const res = await fetch(`${baseUrl}?${params.toString()}`);
+        if (!res.ok) throw new Error('Gagal memuat titik pantau');
+        const payload = await res.json();
+
+        if (payload && Array.isArray(payload.data) && payload.data.length > 0) {
+            grid.innerHTML = payload.data.map(buildSpotCardHtml).join('');
+            spotLoadedCount = payload.data.length;
+            spotTotalAvailable = payload.total ?? payload.data.length;
+            spotHasMore = Boolean(payload.has_more);
+        } else {
+            grid.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 p-8 text-center rounded-3xl bg-panel border border-line text-sm text-mut">Tidak ada titik saluran yang sesuai dengan kriteria filter atau pencarian.</div>';
+            spotLoadedCount = 0;
+            spotTotalAvailable = 0;
+            spotHasMore = false;
+        }
+    } catch (err) {
+        grid.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 p-8 text-center rounded-3xl bg-panel border border-line text-sm text-acc">Terjadi kendala saat memuat titik saluran. Silakan coba kembali.</div>';
+        spotHasMore = false;
+    } finally {
+        spotIsFetching = false;
+        updateSpotPaginationUI(spotLoadedCount, spotTotalAvailable, spotHasMore);
+    }
+}
+
+function initSpotInfiniteScroll() {
+    const sentinel = document.getElementById('spotLazySentinel');
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+    if (spotIntersectionObserver) {
+        spotIntersectionObserver.disconnect();
+    }
+
+    spotIntersectionObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            const currentTab = location.hash.slice(1) || 'ringkasan';
+            if (currentTab === 'titik-pantau' && entry.isIntersecting && spotHasMore && !spotIsFetching) {
+                loadMoreSpots();
+            }
+        });
+    }, {
+        root: null,
+        rootMargin: '250px',
+        threshold: 0.1,
+    });
+
+    spotIntersectionObserver.observe(sentinel);
 }
 
 function cekKedaruratanModal(nama, statusLabel, statusKedaruratan, volume, truk, lat, lng, koord = '') {
@@ -1460,7 +1539,7 @@ function cekKedaruratanModal(nama, statusLabel, statusKedaruratan, volume, truk,
     if (elKoordPetugas) elKoordPetugas.textContent = koord || 'Tim UPK Badan Air';
 
     const badgeClass = statusKedaruratan === 'siaga' ? 'bg-acc/15 text-acc border-acc/25' : (statusKedaruratan === 'waspada' ? 'bg-amber-500/15 text-amber-500 border-amber-500/25' : 'bg-emerald-500/15 text-emerald-600 border-emerald-500/25');
-    const dotClass = statusKedaruratan === 'siaga' ? 'bg-acc radar-beacon' : (statusKedaruratan === 'waspada' ? 'bg-amber-500' : 'bg-emerald-500');
+    const dotClass = statusKedaruratan === 'siaga' ? 'bg-acc' : (statusKedaruratan === 'waspada' ? 'bg-amber-500' : 'bg-emerald-500');
 
     const elBadge = document.getElementById('cekBadgeStatus');
     if (elBadge) {
@@ -1524,110 +1603,39 @@ async function handleTambahTitikPantau(e) {
     }
     const initialKoord = cleanKoordName.charAt(0).toUpperCase();
 
-    if (SIPEKA_ALL_SPOTS.length > 0) {
-        SIPEKA_ALL_SPOTS.unshift({
-            id_spot: id,
-            wilayah_grup: wil,
-            lps: spotName,
-            kab: wil,
-            kec: kec,
-            kel: kec,
-            nama_koordinator: rawKoord,
-            lat: lat,
-            lng: lng,
-            ml_prediksi_m3: Number(volume),
-            ml_status: statusKedaruratan,
-            ml_truk: truk,
-            ml_beban_persen: bebanPersen,
-        });
-        renderSpotCardsPage();
-        const countEl = document.getElementById('totalSpotsCount');
-        if (countEl) countEl.textContent = SIPEKA_ALL_SPOTS.length + ' titik';
-    } else if (grid) {
-        const newCard = document.createElement('div');
-        newCard.className = 'spot-card card-lift rounded-3xl bg-panel border border-line p-5 sm:p-6 flex flex-col justify-between shadow-subtle animate-card-spawn';
-        newCard.dataset.name = spotName.toLowerCase();
-        newCard.dataset.wil = wil.toUpperCase();
-        newCard.dataset.kec = kec.toLowerCase();
-        newCard.innerHTML = `
-            <div>
-                <div class="flex items-start justify-between gap-2 mb-3">
-                    <span class="text-[11px] font-bold text-mut px-2.5 py-1 rounded-lg bg-surface border border-line font-mono">
-                        #${id} · ${kec}
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeCls}">
-                        <i class="w-1.5 h-1.5 rounded-full ${dotCls}"></i> ${statusLabel}
-                    </span>
-                </div>
-                <h3 class="font-head font-extrabold text-base text-ink mb-1 line-clamp-1 tracking-tight" title="${spotName}">
-                    ${spotName}
-                </h3>
-                <p class="text-xs text-mut flex items-center gap-1.5 mb-4">
-                    <svg class="w-3.5 h-3.5 text-mut shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                    <span class="truncate">${kec}, ${wil}</span>
-                </p>
-                <div class="p-3.5 rounded-2xl bg-surface border border-line text-xs mb-4 space-y-2.5">
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <span class="text-mut text-[10px] block font-medium">Prediksi Sampah:</span>
-                            <span class="font-extrabold text-ink num text-sm">${volume} m³</span>
-                        </div>
-                        <div>
-                            <span class="text-mut text-[10px] block font-medium">Armada Truk:</span>
-                            <span class="font-extrabold text-ink num text-sm">${truk} unit</span>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="flex justify-between items-center text-[10px] text-mut mb-1 font-semibold">
-                            <span>Beban Kapasitas Aliran</span>
-                            <span class="${textCls}">${bebanPersen}% (${bebanText})</span>
-                        </div>
-                        <div class="w-full bg-line/60 h-1.5 rounded-full overflow-hidden">
-                            <div class="h-full rounded-full ${dotCls} transition-all duration-500" style="width:${bebanPersen}%"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="pt-3.5 border-t border-line flex items-center justify-between gap-2.5 text-xs">
-                <div class="flex items-center gap-2 min-w-0" title="Koordinator: ${rawKoord}">
-                    <div class="w-7 h-7 rounded-full bg-acc/10 text-acc flex items-center justify-center font-bold text-[11px] shrink-0 border border-acc/20 shadow-2xs">
-                        ${initialKoord}
-                    </div>
-                    <div class="min-w-0">
-                        <span class="text-[10px] text-mut block font-semibold leading-none">Koordinator</span>
-                        <span class="text-ink font-bold text-xs truncate block mt-0.5 max-w-[130px] sm:max-w-[150px]">
-                            ${cleanKoordName}
-                        </span>
-                    </div>
-                </div>
-                <button type="button"
-                    onclick="triggerCekSpot(this)"
-                    data-name="${spotName.replace(/"/g, '&quot;')}"
-                    data-status-label="${statusLabel}"
-                    data-status-kedaruratan="${statusKedaruratan}"
-                    data-volume="${volume}"
-                    data-truk="${truk}"
-                    data-lat="${lat}"
-                    data-lng="${lng}"
-                    data-koord="${rawKoord.replace(/"/g, '&quot;')}"
-                    class="shrink-0 px-3 py-1.5 rounded-xl bg-acc/10 hover:bg-acc text-acc hover:text-white font-bold text-xs transition-all active:scale-95 flex items-center gap-1.5 shadow-2xs">
-                    <span>Detail</span>
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/></svg>
-                </button>
-            </div>
-        `;
-        grid.prepend(newCard);
+    const newSpotObj = {
+        id_spot: id,
+        wilayah_grup: wil,
+        lps: spotName,
+        kab: wil,
+        kec: kec,
+        kel: kec,
+        nama_koordinator: rawKoord,
+        lat: lat,
+        lng: lng,
+        ml_prediksi_m3: Number(volume),
+        ml_status: statusKedaruratan,
+        ml_truk: truk,
+        ml_beban_persen: bebanPersen,
+    };
 
+    if (grid) {
+        grid.insertAdjacentHTML('afterbegin', buildSpotCardHtml(newSpotObj));
+        spotLoadedCount++;
+        spotTotalAvailable++;
+        updateSpotPaginationUI(spotLoadedCount, spotTotalAvailable, spotHasMore);
         const countEl = document.getElementById('totalSpotsCount');
-        if (countEl) {
-            const cur = parseInt(countEl.textContent) || 974;
-            countEl.textContent = (cur + 1) + ' titik';
-        }
+        if (countEl) countEl.textContent = spotTotalAvailable + ' titik';
     }
 
     closeModal('modalTambahPantau');
     showToast(`Titik "${spotName}" (${volume} m³/hari) ditambahkan ke pemantauan ML!`, 'check');
     e.target.reset();
+}
+
+// --- CSRF Token Helper ---
+function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 }
 
 // --- Interactive: Laporan Lapangan Petugas (FR03 & FR04) ---
@@ -1647,7 +1655,7 @@ function handleSimpanLaporan(e) {
     const tbody = document.getElementById('tbodyLaporanPetugas');
     if (tbody) {
         const newRow = document.createElement('tr');
-        newRow.className = 'row-hover border-b border-line last:border-0 bg-acc/[0.08] transition-all animate-card-spawn';
+        newRow.className = 'row-hover border-b border-line last:border-0 bg-acc/[0.08] transition-all';
         newRow.id = `row-laporan-${id}`;
         newRow.innerHTML = `
             <td class="py-3 px-3">
@@ -1661,7 +1669,7 @@ function handleSimpanLaporan(e) {
             </td>
             <td class="py-3 px-2 whitespace-nowrap">
                 <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-blue-500/15 text-blue-600 border-blue-500/20">
-                    <i class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></i> Pending
+                    <i class="w-1.5 h-1.5 rounded-full bg-blue-500"></i> Pending
                 </span>
             </td>
             <td class="py-3 px-2 text-right whitespace-nowrap">
@@ -1683,13 +1691,39 @@ function handleSimpanLaporan(e) {
             </td>
         `;
         tbody.prepend(newRow);
-        setTimeout(() => newRow.classList.remove('bg-acc/[0.08]'), 2000);
+        setTimeout(() => newRow.classList.remove('bg-acc/[0.08]'), 400);
 
         const countEl = document.getElementById('countLaporan');
         if (countEl) {
             const cur = parseInt(countEl.textContent) || 0;
             countEl.textContent = (cur + 1) + ' laporan';
         }
+
+        // Asynchronous persistence to MySQL Database
+        fetch('/laporan', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken(),
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                spot_name: titik,
+                volume_ton: tonase,
+                ritase: ritase,
+                petugas: petugas,
+                catatan: catatan
+            })
+        }).then(r => r.json()).then(res => {
+            if (res && res.data && res.data.id) {
+                const realId = res.data.id;
+                newRow.id = `row-laporan-${realId}`;
+                const editBtn = newRow.querySelector('button[onclick*="triggerEditLaporan"]');
+                if (editBtn) editBtn.dataset.id = realId;
+                const delBtn = newRow.querySelector('button[onclick*="hapusLaporanPetugas"]');
+                if (delBtn) delBtn.setAttribute('onclick', `hapusLaporanPetugas(${realId})`);
+            }
+        }).catch(() => {});
     }
 
     e.target.reset();
@@ -1710,6 +1744,16 @@ function hapusLaporanPetugas(id) {
                 countEl.textContent = Math.max(0, cur - 1) + ' laporan';
             }
         }, 350);
+
+        // Delete from database
+        fetch(`/laporan/${id}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-TOKEN': getCsrfToken(),
+                'Accept': 'application/json'
+            }
+        }).catch(() => {});
+
         showToast(`Laporan #LAP-${id} berhasil dihapus!`, 'check');
     }
 }
@@ -1752,7 +1796,22 @@ function handleUpdateLaporan(e) {
         }
 
         row.classList.add('bg-acc/15', 'transition-all');
-        setTimeout(() => row.classList.remove('bg-acc/15'), 1800);
+        setTimeout(() => row.classList.remove('bg-acc/15'), 400);
+
+        // Persist update to database
+        fetch(`/laporan/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken(),
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                volume_ton: tonase,
+                ritase: ritase,
+                catatan: catatan
+            })
+        }).catch(() => {});
     }
 
     closeModal('modalEditLaporan');
@@ -1823,7 +1882,7 @@ function buildAdminSpotRowHtml(s, isNew = false) {
         </span>`;
 
     return `
-        <tr class="admin-spot-row row-hover border-b border-line last:border-0 ${isNew ? 'bg-acc/[0.08] animate-card-spawn' : ''} transition-all"
+        <tr class="admin-spot-row row-hover border-b border-line last:border-0 ${isNew ? 'bg-acc/[0.08]' : ''} transition-all"
             id="admin-row-spot-${s.id}"
             data-name="${escapeHtmlAttr(`${(s.nama || '').toLowerCase()} ${(s.kel || '').toLowerCase()} ${(s.koord || '').toLowerCase()}`)}"
             data-wil="${escapeHtmlAttr((s.wil || '').toUpperCase())}">
@@ -2014,7 +2073,7 @@ function insertAdminSpotRow(s, isNew = false) {
     if (!tbody) return;
 
     const tr = document.createElement('tr');
-    tr.className = `admin-spot-row row-hover border-b border-line last:border-0 ${isNew ? 'bg-acc/[0.08] animate-card-spawn' : ''} transition-all`;
+    tr.className = `admin-spot-row row-hover border-b border-line last:border-0 ${isNew ? 'bg-acc/[0.08]' : ''} transition-all`;
     tr.id = `admin-row-spot-${s.id}`;
     tr.dataset.name = `${(s.nama || '').toLowerCase()} ${(s.kel || '').toLowerCase()} ${(s.koord || '').toLowerCase()}`;
     tr.dataset.wil = (s.wil || '').toUpperCase();
@@ -2085,7 +2144,7 @@ function insertAdminSpotRow(s, isNew = false) {
     tbody.prepend(tr);
 
     if (isNew) {
-        setTimeout(() => tr.classList.remove('bg-acc/[0.08]'), 2000);
+        setTimeout(() => tr.classList.remove('bg-acc/[0.08]'), 400);
     }
 }
 
@@ -2153,6 +2212,40 @@ function handleAdminTambahLokasi(e) {
 
     insertAdminSpotRow(spotObj, true);
     saveLocalAddedSpot(spotObj);
+
+    // Persist to MySQL database
+    fetch('/admin/spots', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+            lps: nama,
+            wilayah_grup: wil,
+            kab: wil,
+            kec: kec,
+            kel: kel,
+            status_lahan: statusLahan,
+            luas_lahan: parseInt(luas) || 0,
+            alat_berat: alat,
+            nama_koordinator: koord,
+            lat: parseFloat(lat) || -6.2088,
+            lng: parseFloat(lng) || 106.8361
+        })
+    }).then(r => r.json()).then(res => {
+        if (res && res.data && res.data.id_spot) {
+            const realId = res.data.id_spot;
+            if (realId !== id) {
+                const oldRow = document.getElementById(`admin-row-spot-${id}`);
+                if (oldRow) {
+                    oldRow.id = `admin-row-spot-${realId}`;
+                    if (oldRow.children[0]) oldRow.children[0].textContent = '#' + realId;
+                }
+            }
+        }
+    }).catch(() => {});
 
     // Update total counter
     const totalEl = document.getElementById('adminTotalSpots');
@@ -2259,8 +2352,31 @@ function handleAdminUpdateLokasi(e) {
         saveLocalEditedSpot(id, { nama, wil, kec, kel, statusLahan, luas, alat, koord, lat, lng });
 
         row.classList.add('bg-acc/15', 'transition-all');
-        setTimeout(() => row.classList.remove('bg-acc/15'), 1800);
+        setTimeout(() => row.classList.remove('bg-acc/15'), 400);
     }
+
+    // Persist update to database
+    fetch(`/admin/spots/${id}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+            lps: nama,
+            wilayah_grup: wil,
+            kab: wil,
+            kec: kec,
+            kel: kel,
+            status_lahan: statusLahan,
+            luas_lahan: parseInt(luas) || 0,
+            alat_berat: alat,
+            nama_koordinator: koord,
+            lat: parseFloat(lat) || -6.2088,
+            lng: parseFloat(lng) || 106.8361
+        })
+    }).catch(() => {});
 
     closeModal('modalEditLokasi');
     showToast(`Data lokasi #${id} "${nama}" berhasil diupdate!`, 'check');
@@ -2294,6 +2410,16 @@ function executeHapusMasterLokasi() {
                 }
             }, 350);
         }
+
+        // Delete from database
+        fetch(`/admin/spots/${deleteSpotId}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-TOKEN': getCsrfToken(),
+                'Accept': 'application/json'
+            }
+        }).catch(() => {});
+
         closeModal('modalHapusLokasi');
         showToast(`Lokasi #${deleteSpotId} berhasil dihapus dari master data!`, 'check');
         deleteSpotId = null;
@@ -2306,7 +2432,7 @@ function adminVerifikasiLaporan(id) {
     if (row) {
         if (row.children[5]) {
             row.children[5].innerHTML = `
-                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20 animate-pulse">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20">
                     <i class="w-1.5 h-1.5 rounded-full bg-emerald-500"></i> Terverifikasi
                 </span>
             `;
@@ -2315,8 +2441,18 @@ function adminVerifikasiLaporan(id) {
         if (verifBtn) verifBtn.remove();
 
         row.classList.add('bg-emerald-500/[0.08]', 'transition-all');
-        setTimeout(() => row.classList.remove('bg-emerald-500/[0.08]'), 2000);
+        setTimeout(() => row.classList.remove('bg-emerald-500/[0.08]'), 400);
     }
+
+    // Persist verification to database
+    fetch(`/laporan/${id}/verifikasi`, {
+        method: 'PATCH',
+        headers: {
+            'X-CSRF-TOKEN': getCsrfToken(),
+            'Accept': 'application/json'
+        }
+    }).catch(() => {});
+
     showToast(`Laporan #LAP-${id} telah diverifikasi Admin!`, 'check');
 }
 
@@ -2359,8 +2495,24 @@ function handleAdminUpdateLaporan(e) {
         }
 
         row.classList.add('bg-acc/15', 'transition-all');
-        setTimeout(() => row.classList.remove('bg-acc/15'), 1800);
+        setTimeout(() => row.classList.remove('bg-acc/15'), 400);
     }
+
+    // Persist update to database
+    fetch(`/laporan/${id}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+            volume_ton: tonase,
+            ritase: ritase,
+            status: status,
+            catatan: catatan
+        })
+    }).catch(() => {});
 
     closeModal('modalAdminEditLaporan');
     showToast(`Koreksi data laporan #LAP-${id} berhasil disimpan!`, 'check');
@@ -2373,6 +2525,16 @@ function adminHapusLaporan(id) {
         row.style.opacity = '0';
         row.style.transform = 'translateX(-25px)';
         setTimeout(() => row.remove(), 350);
+
+        // Delete from database
+        fetch(`/laporan/${id}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-TOKEN': getCsrfToken(),
+                'Accept': 'application/json'
+            }
+        }).catch(() => {});
+
         showToast(`Laporan #LAP-${id} berhasil dihapus oleh Admin!`, 'check');
     }
 }
@@ -2469,7 +2631,7 @@ function insertPetugasRow(p, isNew = false) {
     if (!tbody) return;
 
     const tr = document.createElement('tr');
-    tr.className = `admin-petugas-row row-hover border-b border-line last:border-0 ${isNew ? 'bg-acc/[0.06] animate-card-spawn' : ''} transition-all`;
+    tr.className = `admin-petugas-row row-hover border-b border-line last:border-0 ${isNew ? 'bg-acc/[0.06]' : ''} transition-all`;
     tr.id = `row-petugas-${p.id}`;
     tr.dataset.search = `${(p.nama || '').toLowerCase()} ${(p.posko || '').toLowerCase()} ${(p.wilayah || '').toLowerCase()} ${(p.tugas || '').toLowerCase()}`;
     tr.dataset.status = (p.status || 'aktif').toLowerCase();
@@ -2489,7 +2651,7 @@ function insertPetugasRow(p, isNew = false) {
         <td class="p-4 text-xs text-ink font-bold">${p.tugas}</td>
         <td class="p-4">
             <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${p.status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line'}">
-                <i class="w-1.5 h-1.5 rounded-full ${p.status === 'Aktif' ? 'bg-emerald-500 animate-pulse' : 'bg-mut'}"></i> ${p.status || 'Aktif'}
+                <i class="w-1.5 h-1.5 rounded-full ${p.status === 'Aktif' ? 'bg-emerald-500' : 'bg-mut'}"></i> ${p.status || 'Aktif'}
             </span>
         </td>
         <td class="p-4 text-right whitespace-nowrap">
@@ -2516,7 +2678,7 @@ function insertPetugasRow(p, isNew = false) {
     `;
     tbody.prepend(tr);
     if (isNew) {
-        setTimeout(() => tr.classList.remove('bg-acc/[0.06]'), 2000);
+        setTimeout(() => tr.classList.remove('bg-acc/[0.06]'), 400);
     }
 }
 
@@ -2546,6 +2708,38 @@ function handleAdminTambahPetugas(e) {
 
     insertPetugasRow(petObj, true);
     saveLocalAddedPetugas(petObj);
+
+    // Persist to MySQL database
+    fetch('/petugas', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+            nama: nama,
+            wilayah: wil,
+            posko: posko,
+            telepon: telp,
+            tugas_aktif: tugas
+        })
+    }).then(r => r.json()).then(res => {
+        if (res && res.data && res.data.id) {
+            const realId = res.data.id;
+            if (realId !== id) {
+                const oldRow = document.getElementById(`row-petugas-${id}`);
+                if (oldRow) {
+                    oldRow.id = `row-petugas-${realId}`;
+                    if (oldRow.children[0]) oldRow.children[0].textContent = realId;
+                    const editBtn = oldRow.querySelector('button[onclick*="triggerEditPetugas"]');
+                    if (editBtn) editBtn.dataset.id = realId;
+                    const delBtn = oldRow.querySelector('button[onclick*="triggerHapusPetugas"]');
+                    if (delBtn) delBtn.dataset.id = realId;
+                }
+            }
+        }
+    }).catch(() => {});
 
     closeModal('modalTambahPetugas');
     showToast(`Petugas baru "${nama}" (${id}) berhasil ditambahkan!`, 'check');
@@ -2605,8 +2799,26 @@ function handleAdminUpdatePetugas(e) {
         saveLocalEditedPetugas(id, { nama, wil, posko, telp, status, tugas });
 
         row.classList.add('bg-acc/15', 'transition-all');
-        setTimeout(() => row.classList.remove('bg-acc/15'), 1800);
+        setTimeout(() => row.classList.remove('bg-acc/15'), 400);
     }
+
+    // Persist update to database
+    fetch(`/petugas/${id}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+            nama: nama,
+            wilayah: wil,
+            posko: posko,
+            telepon: telp,
+            status: status,
+            tugas_aktif: tugas
+        })
+    }).catch(() => {});
 
     closeModal('modalEditPetugas');
     showToast(`Data petugas "${nama}" (${id}) berhasil diupdate!`, 'check');
@@ -2631,6 +2843,16 @@ function executeHapusPetugas() {
             row.style.transform = 'translateX(-30px)';
             setTimeout(() => row.remove(), 350);
         }
+
+        // Delete from database
+        fetch(`/petugas/${deletePetugasId}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-TOKEN': getCsrfToken(),
+                'Accept': 'application/json'
+            }
+        }).catch(() => {});
+
         addLocalDeletedPetugas(deletePetugasId);
         closeModal('modalHapusPetugas');
         showToast(`Petugas ${deletePetugasId} berhasil dihapus!`, 'check');
@@ -2749,6 +2971,22 @@ document.addEventListener('DOMContentLoaded', () => {
     restoreLocalMasterSpots();
     restoreLocalPetugas();
 
-    // Prefetch 974 spots in background after first paint
-    setTimeout(() => ensureAllSpotsLoaded(), 250);
+    // Inisialisasi IntersectionObserver untuk Auto Scroll Lazy Loading Titik Pantau
+    initSpotInfiniteScroll();
 });
+
+// Explicit Global Exports for Inline HTML Handlers
+window.filterByWilayah = filterByWilayah;
+window.filterSpotCards = filterSpotCards;
+window.loadMoreSpots = loadMoreSpots;
+window.loadAllSpots = loadAllSpots;
+window.drawR = drawR;
+window.drawM = drawM;
+window.drawP = drawP;
+window.go = go;
+window.setRole = setRole;
+window.setTimeframe = setTimeframe;
+window.adminFilterSpots = adminFilterSpots;
+window.normalizeWilayah = normalizeWilayah;
+window.isWilayahMatch = isWilayahMatch;
+

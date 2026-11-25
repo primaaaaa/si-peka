@@ -25,7 +25,10 @@
                     <div>
                         <label for="lap_titik" class="block text-xs font-bold text-ink mb-1.5">Pilih Titik Lokasi / LPS</label>
                         <select id="lap_titik" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
-                            <option value="">-- Pilih Titik Kali/Sungai (974 titik) --</option>
+                            <option value="">-- Pilih Titik Kali/Sungai ({{ $totalSpots }} titik) --</option>
+                            @foreach($sampleSpots as $s)
+                                <option value="{{ $s->lps }}" data-id="{{ $s->id_spot }}" data-wil="{{ $s->wilayah_grup }}">{{ $s->lps }} ({{ $s->wilayah_grup }})</option>
+                            @endforeach
                         </select>
                     </div>
 
@@ -42,7 +45,11 @@
 
                     <div>
                         <label for="lap_petugas" class="block text-xs font-bold text-ink mb-1.5">Petugas Pelapor</label>
-                        <input type="text" id="lap_petugas" value="Budi Santoso" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                        <select id="lap_petugas" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                            @foreach($samplePetugas as $p)
+                                <option value="{{ $p->nama ?? $p['nama'] }}">{{ $p->nama ?? $p['nama'] }} ({{ $p->posko ?? $p['posko'] }})</option>
+                            @endforeach
+                        </select>
                     </div>
 
                     <div>
