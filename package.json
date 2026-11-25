@@ -4,7 +4,9 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "api": "cd fastapi && uvicorn main:app --reload --port 8001",
+        "dev:all": "concurrently -n \"laravel,vite,fastapi\" -c \"blue,green,magenta\" \"php artisan serve\" \"npm run dev\" \"npm run api\""
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

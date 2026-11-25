@@ -1,0 +1,14 @@
+{
+  "name": "fastapi",
+  "version": "1.0.0",
+  "description": "Backend Machine Learning Service untuk Unit Penanganan Sampah Badan Air (UPK BA) Wilayah DKI Jakarta.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "api": "uvicorn main:app --reload --port 8001"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}
