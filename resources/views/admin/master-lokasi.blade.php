@@ -86,8 +86,8 @@
                                         {{ $spot->alat_berat }}
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
-                                        <i class="w-1.5 h-1.5 rounded-full bg-mut/40"></i> Tidak Ada
+                                    <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
+                                        Tidak Ada
                                     </span>
                                 @endif
                             </td>

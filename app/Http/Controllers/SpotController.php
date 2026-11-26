@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Spot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class SpotController extends Controller
 {
@@ -90,6 +91,8 @@ class SpotController extends Controller
         $validated['marker_icon'] = '';
 
         $spot = Spot::create($validated);
+        Cache::store('file')->forget('sipeka_all_spots_ml_v1');
+        Cache::store('file')->increment('sipeka_spots_v');
 
         return response()->json([
             'success' => true,
@@ -129,6 +132,8 @@ class SpotController extends Controller
         }
 
         $spot->update($validated);
+        Cache::store('file')->forget('sipeka_all_spots_ml_v1');
+        Cache::store('file')->increment('sipeka_spots_v');
 
         return response()->json([
             'success' => true,
@@ -144,6 +149,8 @@ class SpotController extends Controller
     {
         $spot = Spot::findOrFail($id);
         $spot->delete();
+        Cache::store('file')->forget('sipeka_all_spots_ml_v1');
+        Cache::store('file')->increment('sipeka_spots_v');
 
         return response()->json([
             'success' => true,

@@ -9,10 +9,6 @@ let currentRole = 'petugas'; // 'petugas' or 'admin'
 let currentTimeframe = 'daily'; // 'daily' (7 hari), 'weekly' (4 pekan), 'monthly' (6 bulan)
 let selR = 'Semua';
 let selM = 'Pusat';
-let currentMapMode = 'gis'; // 'gis' (Peta Nyata Leaflet) or 'schematic' (Skematik Vektor)
-let leafletMap = null;
-let gisMarkersGroup = null;
-let gisStopMarkers = [];
 let fastApiOnline = false;
 const FASTAPI_BASE_URL = 'http://127.0.0.1:8000';
 function resolveSipekaConfig() {
@@ -202,7 +198,7 @@ function series(k, timeframe = 'daily') {
             out.push({ d, v, pred: i >= 8 });
         }
     } else if (timeframe === 'monthly') {
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 11; i++) {
             const d = new Date(LAST.getFullYear(), LAST.getMonth() - 5 + i, 1);
             let v = 0;
             names.forEach((n, j) => {
@@ -217,7 +213,7 @@ function series(k, timeframe = 'daily') {
 
 // --- Navigation & Role Management ---
 function go(t) {
-    const validTabs = ['ringkasan', 'prediksi', 'titik-pantau', 'laporan', 'rute', 'master-lokasi', 'data-laporan', 'master-petugas'];
+    const validTabs = ['ringkasan', 'prediksi', 'titik-pantau', 'laporan', 'master-lokasi', 'data-laporan', 'master-petugas'];
     if (!validTabs.includes(t)) t = currentRole === 'admin' ? 'master-lokasi' : 'ringkasan';
 
     document.querySelectorAll('.view').forEach(v => {
@@ -242,6 +238,7 @@ function go(t) {
     if (t === 'ringkasan') drawR();
     if (t === 'prediksi') drawP();
     if (t === 'titik-pantau') {
+        ensureAllSpotsLoaded();
         // Tab titik-pantau menggunakan lazy loading. Titik awal (12 titik) sudah di-render oleh Blade.
         // Hanya muat jika grid kosong (misal setelah reset filter).
         const grid = document.getElementById('spotCardsGrid');
@@ -257,19 +254,6 @@ function go(t) {
         }
     }
     if (t === 'laporan') ensureAllSpotsLoaded().then(() => populateSpotSelects('lap'));
-    if (t === 'rute') {
-        drawM();
-        if (SIPEKA_ALL_SPOTS.length === 0) {
-            ensureAllSpotsLoaded().then(() => {
-                if (location.hash === '#rute') drawM();
-            });
-        }
-        setTimeout(() => {
-            if (currentMapMode === 'gis' && leafletMap) {
-                leafletMap.invalidateSize();
-            }
-        }, 150);
-    }
 }
 
 function setRole(role) {
@@ -334,7 +318,7 @@ function renderBottomNav(role) {
             </button>
         `;
     } else {
-        nav.className = 'lg:hidden fixed bottom-0 inset-x-0 z-40 bg-panel/95 backdrop-blur-md border-t border-line grid grid-cols-5 gap-1 px-2 pt-1.5 select-none shadow-lg';
+        nav.className = 'lg:hidden fixed bottom-0 inset-x-0 z-40 bg-panel/95 backdrop-blur-md border-t border-line grid grid-cols-4 gap-1 px-2 pt-1.5 select-none shadow-lg';
         nav.innerHTML = `
             <button data-t="ringkasan" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
@@ -351,10 +335,6 @@ function renderBottomNav(role) {
             <button data-t="laporan" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
                 Lapor
-            </button>
-            <button data-t="rute" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/></svg>
-                Rute
             </button>
         `;
     }
@@ -535,6 +515,301 @@ function week(S) {
 }
 
 // --- View: Prediksi ---
+let predSelRegion = 'Semua';
+let predCurrentRows = [];
+const PRED_COLORS = {
+    'Semua': '#E8590C',
+    'Pusat': '#2563EB',
+    'Utara': '#0891B2',
+    'Barat': '#D97706',
+    'Selatan': '#059669',
+    'Timur': '#7C3AED'
+};
+
+function getPredLabels(tf, length = 7) {
+    const labels = [];
+    const fullLabels = [];
+    const now = new Date();
+    if (tf === 'daily') {
+        for (let j = 0; j < length; j++) {
+            const d = new Date(now);
+            d.setDate(d.getDate() + 1 + j);
+            labels.push(d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' }));
+            fullLabels.push(`${DAYS_FULL[d.getDay()]}, ${d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} (H+${j + 1})`);
+        }
+    } else if (tf === 'weekly') {
+        for (let j = 0; j < length; j++) {
+            labels.push(`Pekan ${j + 1}`);
+            fullLabels.push(`Pekan ${j + 1} Proyeksi (Hari ke-${j * 7 + 1} s/d ke-${(j + 1) * 7})`);
+        }
+    } else {
+        for (let j = 0; j < length; j++) {
+            const d = new Date(now.getFullYear(), now.getMonth() + 1 + j, 1);
+            labels.push(d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' }));
+            fullLabels.push(d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }));
+        }
+    }
+    return { short: labels, full: fullLabels };
+}
+
+function selectPredRegion(k) {
+    predSelRegion = k;
+    if (predCurrentRows && predCurrentRows.length > 0) {
+        renderPrediksiChart(predCurrentRows, currentTimeframe, predSelRegion);
+        renderPrediksiTable(predCurrentRows);
+    }
+}
+
+function renderPrediksiChart(rows, tf, selRegion) {
+    const chartSvg = document.getElementById('predChartSvg');
+    if (!chartSvg || !rows || rows.length === 0) return;
+
+    const chartTitleEl = document.getElementById('predChartTitle');
+    const chartSubEl = document.getElementById('predChartSubtitle');
+    if (chartTitleEl) {
+        chartTitleEl.textContent = tf === 'daily'
+            ? 'Grafik Tren Proyeksi Volume Harian (7 Hari ke Depan)'
+            : (tf === 'weekly' ? 'Grafik Tren Proyeksi Volume Mingguan (4 Pekan ke Depan)' : 'Grafik Tren Proyeksi Volume Bulanan (6 Bulan ke Depan)');
+    }
+    if (chartSubEl) {
+        chartSubEl.textContent = tf === 'daily'
+            ? 'Estimasi volume sampah harian (m³/hari) mulai besok per wilayah kota dan agregat seluruh DKI Jakarta.'
+            : (tf === 'weekly' ? 'Akumulasi volume sampah per pekan (m³/pekan) untuk proyeksi kebutuhan armada truk.' : 'Estimasi proyeksi volume sampah per bulan (m³/bulan) untuk perencanaan jangka menengah.');
+    }
+
+    const chipsEl = document.getElementById('predRegionChips');
+    if (chipsEl) {
+        const list = ['Semua', ...rows.map(r => r.k)];
+        chipsEl.innerHTML = list.map(k => {
+            const active = k === selRegion;
+            const col = PRED_COLORS[k] || 'var(--acc)';
+            const label = k === 'Semua' ? 'Seluruh DKI' : 'Jakarta ' + k;
+            return `<button type="button" onclick="selectPredRegion('${k}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 whitespace-nowrap ${active ? 'bg-acc text-white shadow-md shadow-acc/25 scale-[1.02]' : 'bg-surface/70 text-mut border border-line/60 hover:bg-surface hover:text-ink hover:border-line'}" style="${active && k !== 'Semua' ? `background-color:${col}; border-color:${col}; color:#fff;` : ''}">
+                <span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background-color:${active && k !== 'Semua' ? '#fff' : col}"></span>${label}
+            </button>`;
+        }).join('');
+    }
+
+    const W = 760, H = 280, L = 56, R = 20, T = 20, B = 36;
+    const N = Math.max(...rows.map(r => r.p.length), 1);
+    const dateMeta = getPredLabels(tf, N);
+
+    const x = i => L + (N > 1 ? (i * (W - L - R) / (N - 1)) : (W - L - R) / 2);
+    const totals = Array.from({ length: N }, (_, i) => rows.reduce((acc, r) => acc + (r.p[i] || 0), 0));
+
+    let minV, maxV;
+    if (selRegion === 'Semua') {
+        const allV = [...totals, ...rows.flatMap(r => r.p)];
+        minV = Math.min(...allV) * 0.85;
+        maxV = Math.max(...allV) * 1.08;
+    } else {
+        const targetRow = rows.find(r => r.k === selRegion);
+        const targetV = targetRow ? targetRow.p : [100];
+        minV = Math.min(...targetV) * 0.88;
+        maxV = Math.max(...targetV) * 1.12;
+    }
+    if (minV === maxV) { minV -= 10; maxV += 10; }
+
+    const y = v => T + (1 - (v - minV) / (maxV - minV)) * (H - T - B);
+
+    let svgContent = `
+        <defs>
+            <linearGradient id="predAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${PRED_COLORS[selRegion] || 'var(--acc)'}" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="${PRED_COLORS[selRegion] || 'var(--acc)'}" stop-opacity="0.02"/>
+            </linearGradient>
+            <linearGradient id="totalAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--acc)" stop-opacity="0.20"/>
+                <stop offset="100%" stop-color="var(--acc)" stop-opacity="0.01"/>
+            </linearGradient>
+            <filter id="glowFilter" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.25"/>
+            </filter>
+        </defs>
+    `;
+
+    // Horizontal Grid Lines
+    for (let k = 0; k <= 4; k++) {
+        const val = minV + (maxV - minV) * k / 4;
+        const yy = y(val);
+        svgContent += `
+            <line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-dasharray="3 5" opacity="0.8"/>
+            <text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="11" font-weight="600" fill="var(--mut)">${f0(val)}</text>
+        `;
+    }
+
+    // X-axis labels
+    for (let i = 0; i < N; i++) {
+        svgContent += `
+            <text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--mut)">${dateMeta.short[i] || ''}</text>
+        `;
+    }
+
+    const buildPath = (pts) => pts.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+
+    if (selRegion === 'Semua') {
+        // Individual regional lines
+        rows.forEach(r => {
+            const col = PRED_COLORS[r.k] || 'var(--acc)';
+            const dPath = buildPath(r.p);
+            svgContent += `
+                <path d="${dPath}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75" class="transition-all hover:opacity-100 hover:stroke-[3.2]"/>
+            `;
+            r.p.forEach((v, i) => {
+                svgContent += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="var(--panel)" stroke="${col}" stroke-width="2"/>`;
+            });
+        });
+
+        // Total DKI line
+        const totalPath = buildPath(totals);
+        const totalArea = totalPath + ` L${x(N - 1).toFixed(1)} ${H - B} L${x(0).toFixed(1)} ${H - B} Z`;
+        svgContent += `
+            <path d="${totalArea}" fill="url(#totalAreaGrad)"/>
+            <path d="${totalPath}" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#glowFilter)"/>
+        `;
+        totals.forEach((v, i) => {
+            svgContent += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4.5" fill="var(--panel)" stroke="var(--acc)" stroke-width="2.5"/>`;
+        });
+    } else {
+        // Single focused region
+        const targetRow = rows.find(r => r.k === selRegion);
+        if (targetRow) {
+            const col = PRED_COLORS[targetRow.k] || 'var(--acc)';
+            rows.filter(r => r.k !== selRegion).forEach(r => {
+                const otherCol = PRED_COLORS[r.k] || 'var(--line)';
+                svgContent += `
+                    <path d="${buildPath(r.p)}" fill="none" stroke="${otherCol}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.22"/>
+                `;
+            });
+
+            const targetPath = buildPath(targetRow.p);
+            const targetArea = targetPath + ` L${x(N - 1).toFixed(1)} ${H - B} L${x(0).toFixed(1)} ${H - B} Z`;
+            svgContent += `
+                <path d="${targetArea}" fill="url(#predAreaGrad)"/>
+                <path d="${targetPath}" fill="none" stroke="${col}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#glowFilter)"/>
+            `;
+            targetRow.p.forEach((v, i) => {
+                svgContent += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="5" fill="var(--panel)" stroke="${col}" stroke-width="3"/>`;
+            });
+        }
+    }
+
+    svgContent += `
+        <line id="predGuideLine" x1="-20" x2="-20" y1="${T}" y2="${H - B}" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="3 4" opacity="0"/>
+        <circle id="predHoverDot" cx="-20" cy="-20" r="6" fill="var(--panel)" stroke="var(--acc)" stroke-width="3" opacity="0"/>
+    `;
+
+    chartSvg.innerHTML = svgContent;
+
+    const tip = document.getElementById('predTip');
+    const guide = document.getElementById('predGuideLine');
+    const hoverDot = document.getElementById('predHoverDot');
+
+    const handlePointer = (ev) => {
+        const b = chartSvg.getBoundingClientRect();
+        const px = (ev.clientX - b.left) / b.width * W;
+        let bestIdx = 0, bestDist = Infinity;
+        for (let i = 0; i < N; i++) {
+            const dist = Math.abs(px - x(i));
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = i;
+            }
+        }
+        const activeX = x(bestIdx);
+        if (guide) {
+            guide.setAttribute('x1', activeX);
+            guide.setAttribute('x2', activeX);
+            guide.setAttribute('opacity', '0.8');
+        }
+
+        const dateHeader = dateMeta.full[bestIdx] || dateMeta.short[bestIdx];
+
+        if (selRegion === 'Semua') {
+            const totVal = totals[bestIdx] || 0;
+            if (hoverDot) {
+                hoverDot.setAttribute('cx', activeX);
+                hoverDot.setAttribute('cy', y(totVal));
+                hoverDot.setAttribute('stroke', 'var(--acc)');
+                hoverDot.setAttribute('opacity', '1');
+            }
+            if (tip) {
+                const rowsList = rows.map(r => {
+                    const val = r.p[bestIdx] || 0;
+                    const col = PRED_COLORS[r.k] || 'var(--acc)';
+                    return `
+                        <div class="flex items-center justify-between gap-4 py-0.5">
+                            <span class="flex items-center gap-1.5 text-mut">
+                                <span class="w-2 h-2 rounded-full" style="background-color:${col}"></span>
+                                Jakarta ${r.k}
+                            </span>
+                            <span class="font-extrabold text-bg num">${f0(val)} m³</span>
+                        </div>
+                    `;
+                }).join('');
+
+                tip.innerHTML = `
+                    <div class="text-[11px] text-mut font-semibold mb-1 pb-1 border-b border-line/20">${dateHeader}</div>
+                    <div class="space-y-0.5 text-xs">${rowsList}</div>
+                    <div class="mt-1.5 pt-1.5 border-t border-line/20 flex items-center justify-between gap-3 text-xs">
+                        <span class="font-bold text-acc">Total DKI:</span>
+                        <span class="font-extrabold text-bg num">${f0(totVal)} m³ (${trk(totVal)} truk)</span>
+                    </div>
+                `;
+            }
+        } else {
+            const targetRow = rows.find(r => r.k === selRegion);
+            const val = targetRow ? (targetRow.p[bestIdx] || 0) : 0;
+            const col = PRED_COLORS[selRegion] || 'var(--acc)';
+            if (hoverDot) {
+                hoverDot.setAttribute('cx', activeX);
+                hoverDot.setAttribute('cy', y(val));
+                hoverDot.setAttribute('stroke', col);
+                hoverDot.setAttribute('opacity', '1');
+            }
+            if (tip) {
+                const trukCount = trk(val);
+                tip.innerHTML = `
+                    <div class="text-[11px] text-mut font-semibold mb-0.5">${dateHeader}</div>
+                    <div class="text-xs font-bold text-mut mb-1">Jakarta ${selRegion}</div>
+                    <div class="font-extrabold text-sm text-bg flex items-center gap-2 num">
+                        <span class="w-2 h-2 rounded-full" style="background-color:${col}"></span>
+                        ${f0(val)} m³
+                        <span class="text-[11px] text-mut font-normal">(${trukCount} truk · ${trukCount * 3} kru)</span>
+                    </div>
+                `;
+            }
+        }
+
+        if (tip) {
+            tip.style.left = Math.max(90, Math.min(b.width - 90, activeX / W * b.width)) + 'px';
+            tip.style.top = Math.max(6, (selRegion === 'Semua' ? y(totals[bestIdx]) : y(rows.find(r => r.k === selRegion)?.p[bestIdx] || minV)) / H * b.height - 70) + 'px';
+            tip.classList.remove('hidden');
+        }
+    };
+
+    chartSvg.onpointermove = handlePointer;
+    chartSvg.onpointerdown = handlePointer;
+    chartSvg.onpointerleave = () => {
+        if (tip) tip.classList.add('hidden');
+        if (guide) guide.setAttribute('opacity', '0');
+        if (hoverDot) hoverDot.setAttribute('opacity', '0');
+    };
+
+    const legendEl = document.getElementById('predChartLegend');
+    if (legendEl) {
+        legendEl.innerHTML = [
+            ...(selRegion === 'Semua' ? [{ k: 'Semua', label: 'Total Seluruh DKI', col: 'var(--acc)' }] : []),
+            ...rows.map(r => ({ k: r.k, label: `Jakarta ${r.k}`, col: PRED_COLORS[r.k] || 'var(--acc)' }))
+        ].map(item => `
+            <button type="button" onclick="selectPredRegion('${item.k}')" class="flex items-center gap-1.5 transition-all hover:scale-105 active:scale-95 ${item.k === selRegion ? 'text-ink font-bold ring-1 ring-line rounded-lg px-2 py-0.5 bg-surface/50' : 'text-mut font-medium'}">
+                <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background-color:${item.col}"></span>
+                <span>${item.label}</span>
+            </button>
+        `).join('');
+    }
+}
+
 function setTimeframe(tf) {
     currentTimeframe = tf;
     document.querySelectorAll('.tf-btn').forEach(btn => {
@@ -569,21 +844,52 @@ function renderPrediksiTable(rows) {
     const tbody = document.getElementById('tbodyPrediksi');
     if (!tbody) return;
 
-    tbody.innerHTML = rows.map((r) => {
+    predCurrentRows = rows;
+    const tf = currentTimeframe;
+    const N = Math.max(...rows.map(r => r.p.length), 1);
+    const dateMeta = getPredLabels(tf, N);
+
+    tbody.innerHTML = rows.map((r, rowIdx) => {
         const mn = Math.min(...r.p), mx = Math.max(...r.p);
-        const pts = r.p.map((v, j) => `${(j * 100 / Math.max(1, r.p.length - 1)).toFixed(0)},${(24 - (v - mn) / (mx - mn || 1) * 20).toFixed(1)}`).join(' ');
+        const wSpark = 100, hSpark = 28;
+        const pts = r.p.map((v, j) => `${(j * wSpark / Math.max(1, r.p.length - 1)).toFixed(0)},${(hSpark - 4 - (v - mn) / (mx - mn || 1) * (hSpark - 8)).toFixed(1)}`).join(' ');
+        const polyArea = pts + ` ${wSpark},${hSpark} 0,${hSpark}`;
         const isSiaga = r.status === 'Siaga' || r.ch > 2.0;
         const isWaspada = !isSiaga && (r.status === 'Waspada' || r.ch > 0.5);
         const statusLabel = isSiaga ? 'Siaga' : (isWaspada ? 'Waspada' : 'Normal');
         const statusColor = isSiaga ? 'var(--acc)' : (isWaspada ? '#D97706' : 'var(--grn)');
+        const regColor = PRED_COLORS[r.k] || statusColor;
+        const isSelected = r.k === predSelRegion;
+
+        const dots = r.p.map((v, j) => {
+            const cx = (j * wSpark / Math.max(1, r.p.length - 1)).toFixed(0);
+            const cy = (hSpark - 4 - (v - mn) / (mx - mn || 1) * (hSpark - 8)).toFixed(1);
+            const tipText = `${dateMeta.short[j] || ('T' + (j + 1))}: ${f0(v)} m³`;
+            return `<circle cx="${cx}" cy="${cy}" r="2.5" fill="var(--panel)" stroke="${regColor}" stroke-width="1.8"><title>${tipText}</title></circle>`;
+        }).join('');
 
         return `
-            <tr class="row-hover border-b border-line last:border-0">
-                <td class="p-4 font-bold text-ink">${r.label || ('Jakarta ' + r.k)}</td>
+            <tr class="row-hover border-b border-line last:border-0 cursor-pointer ${isSelected ? 'bg-acc/[0.05] ring-1 ring-acc/30' : ''}" onclick="selectPredRegion('${r.k}')">
+                <td class="p-4 font-bold text-ink">
+                    <span class="inline-flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${regColor}"></span>
+                        <span>${r.label || ('Jakarta ' + r.k)}</span>
+                    </span>
+                </td>
                 <td class="p-4">
-                    <svg width="100" height="28" viewBox="0 0 100 28" class="overflow-visible">
-                        <polyline points="${pts}" fill="none" stroke="${statusColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
+                    <div class="inline-flex items-center gap-2 group/spark" title="Klik baris untuk sorot pada grafik tren utama">
+                        <svg width="${wSpark}" height="${hSpark}" viewBox="0 0 ${wSpark} ${hSpark}" class="overflow-visible">
+                            <defs>
+                                <linearGradient id="spkGrad_${rowIdx}" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="${regColor}" stop-opacity="0.30"/>
+                                    <stop offset="100%" stop-color="${regColor}" stop-opacity="0.02"/>
+                                </linearGradient>
+                            </defs>
+                            <polygon points="${polyArea}" fill="url(#spkGrad_${rowIdx})"/>
+                            <polyline points="${pts}" fill="none" stroke="${regColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                            ${dots}
+                        </svg>
+                    </div>
                 </td>
                 <td class="p-4 text-right num font-extrabold text-ink">${f0(r.avg)}</td>
                 <td class="p-4 text-right num font-bold" style="color:${r.ch >= 0 ? 'var(--acc)' : 'var(--grn)'}">
@@ -592,8 +898,7 @@ function renderPrediksiTable(rows) {
                 <td class="p-4 text-right num font-extrabold text-ink">${r.t} unit</td>
                 <td class="p-4 text-right num text-mut font-semibold">${r.pCount || (r.t * 3)} orang</td>
                 <td class="p-4">
-                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border" style="background:color-mix(in srgb, ${statusColor} 12%, transparent); color:${statusColor}; border-color:${statusColor}">
-                        <i class="w-1.5 h-1.5 rounded-full" style="background:${statusColor}"></i>
+                    <span class="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full border" style="background:color-mix(in srgb, ${statusColor} 12%, transparent); color:${statusColor}; border-color:${statusColor}">
                         ${statusLabel}
                     </span>
                 </td>
@@ -612,7 +917,7 @@ function renderPrediksiTable(rows) {
     if (recs) {
         recs.innerHTML = [
             ['Total Kebutuhan Armada', `${f0(tot)} Truk`, `Serta ${f0(tot * 3)} personil UPK BA siap operasional untuk mengcover seluruh titik aliran badan air.`],
-            ['Fokus Prioritas Wilayah', hi.label || `Jakarta ${hi.k}`, `Perubahan volume ${hi.ch >= 0 ? '+' : ''}${hi.ch.toFixed(1).replace('.', ',')}% dibanding baseline 7 hari. Siagakan unit ponton / mini excavator.`],
+            ['Fokus Prioritas Wilayah', hi.label || `Jakarta ${hi.k}`, `Perubahan volume ${hi.ch >= 0 ? '+' : ''}${hi.ch.toFixed(1).replace('.', ',')}% dibanding baseline. Siagakan unit ponton / mini excavator.`],
             ['Evaluasi Model Terlatih', `MAE ${maeVal} m³`, `RMSE test ${rmseVal} m³ · Model ${modelVer} (.pkl & .h5) terkalibrasi pada data historis DKI Jakarta.`]
         ].map(([a, b, c]) => `
             <div class="card-lift rounded-3xl bg-panel border border-line p-5 sm:p-6 shadow-subtle flex flex-col justify-between">
@@ -641,15 +946,21 @@ function drawP() {
         status: item.status_kedaruratan || 'Normal'
     }));
 
+    const renderAll = (rows) => {
+        predCurrentRows = rows;
+        renderPrediksiChart(rows, tf, predSelRegion);
+        renderPrediksiTable(rows);
+    };
+
     if (mlSummaryCache[tf]) {
-        renderPrediksiTable(mapApiSummary(mlSummaryCache[tf]));
+        renderAll(mapApiSummary(mlSummaryCache[tf]));
         return;
     }
 
     fetchPredictionSummary(tf).then(items => {
         if (reqId !== drawPSeq || currentTimeframe !== tf) return;
         if (items) {
-            renderPrediksiTable(mapApiSummary(items));
+            renderAll(mapApiSummary(items));
             return;
         }
         const multiplier = tf === 'weekly' ? 7 : (tf === 'monthly' ? 30 : 1);
@@ -664,403 +975,8 @@ function drawP() {
             const dailyVol = avg / multiplier;
             return { k, label: `Jakarta ${k}`, p, avg, ch, t: trk(dailyVol), pCount: trk(dailyVol) * 3, status: ch > 2.0 ? 'Siaga' : 'Normal' };
         });
-        renderPrediksiTable(rows);
+        renderAll(rows);
     });
-}
-
-// --- View: Rute (Leaflet GIS Real Map & Schematic Fallback) ---
-const GIS_TPST = {
-    name: 'TPST Bantargebang',
-    lat: -6.34789,
-    lng: 106.99246,
-    desc: 'Tempat Pemrosesan Sampah Terpadu DKI Jakarta di Kota Bekasi'
-};
-
-const GIS_ROUTES = {
-    Pusat: {
-        stops: [
-            { name: 'Sungai Utan Kayu Jl Pengayoman', lat: -6.191647, lng: 106.8676833, kec: 'Cempaka Putih', kel: 'Rawasari', koord: 'Hadistya Baskoro' },
-            { name: 'Kali Ciliwung Pasar Baru', lat: -6.164800, lng: 106.833500, kec: 'Sawah Besar', kel: 'Pasar Baru', koord: 'Ahmad Syafii' },
-            { name: 'Saluran PHB Menteng', lat: -6.197200, lng: 106.840100, kec: 'Menteng', kel: 'Pegangsaan', koord: 'Bambang Irawan' },
-            { name: 'Waduk Melati', lat: -6.198902, lng: 106.819777, kec: 'Tanah Abang', kel: 'Kebon Melati', koord: 'Johan' }
-        ],
-        via: [
-            [-6.2280, 106.8650], // Koridor Cawang / Tol Jagorawi
-            [-6.2550, 106.9680], // Tol Jakarta - Cikampek KM 14
-            [-6.3100, 106.9850]  // Arteri Bantar Gebang
-        ]
-    },
-    Utara: {
-        stops: [
-            { name: 'Kali Sunter Kodamar', lat: -6.155400, lng: 106.892100, kec: 'Kelapa Gading', kel: 'Kelapa Gading Barat', koord: 'Supriono' },
-            { name: 'Kali Karang Anyar', lat: -6.136200, lng: 106.828500, kec: 'Pademangan', kel: 'Ancol', koord: 'Hartono' },
-            { name: 'Saluran PHB Boulevard Barat', lat: -6.151200, lng: 106.904500, kec: 'Koja', kel: 'Rawa Badak Selatan', koord: 'Ali' },
-            { name: 'Kali Cilincing Marunda', lat: -6.110264, lng: 106.939519, kec: 'Cilincing', kel: 'Marunda', koord: 'Jenrin Tamba' }
-        ],
-        via: [
-            [-6.1750, 106.9550], // Akses Tol Cakung / JORR
-            [-6.2350, 106.9800], // Tol JORR Cikunir
-            [-6.3050, 106.9880]  // Arteri Bantar Gebang
-        ]
-    },
-    Barat: {
-        stops: [
-            { name: 'Kali Mookervart Jembatan Cengkareng', lat: -6.154514, lng: 106.735281, kec: 'Cengkareng', kel: 'Cengkareng Timur', koord: 'Rohmat' },
-            { name: 'Kali Daan Mogot Pesakih', lat: -6.156750, lng: 106.721088, kec: 'Kalideres', kel: 'Duri Kosambi', koord: 'Mukhlidin Nur' },
-            { name: 'Kali Grogol Tomang', lat: -6.167686, lng: 106.800491, kec: 'Grogol Petamburan', kel: 'Tomang', koord: 'Maryanto' },
-            { name: 'Saluran PHB Kebon Jeruk', lat: -6.189500, lng: 106.772100, kec: 'Kebon Jeruk', kel: 'Kebon Jeruk', koord: 'Ujang Rohman' }
-        ],
-        via: [
-            [-6.2050, 106.8200], // Tol Dalam Kota Slipi
-            [-6.2450, 106.8900], // Tol Jakarta - Cikampek KM 4
-            [-6.2750, 106.9750]  // Arteri Bekasi Barat
-        ]
-    },
-    Selatan: {
-        stops: [
-            { name: 'Kali Krukut Patal Senayan', lat: -6.216440, lng: 106.793279, kec: 'Kebayoran Baru', kel: 'Grogol Utara', koord: 'Noufel Garafi' },
-            { name: 'Saluran PHB Tebet Timur', lat: -6.234689, lng: 106.865726, kec: 'Tebet', kel: 'Tebet Timur', koord: 'Endang' },
-            { name: 'Kali Ciliwung MT Haryono', lat: -6.242500, lng: 106.861200, kec: 'Pancoran', kel: 'Cikoko', koord: 'Hasan' },
-            { name: 'Sodetan Kali Pesanggrahan Ciputat', lat: -6.260447, lng: 106.771258, kec: 'Kebayoran Lama', kel: 'Pondok Pinang', koord: 'Saifudin' }
-        ],
-        via: [
-            [-6.2800, 106.8800], // Pasar Rebo / Tol JORR TB Simatupang
-            [-6.3050, 106.9450], // JORR Jatiwarna
-            [-6.3300, 106.9800]  // Pintu Masuk Bantargebang
-        ]
-    },
-    Timur: {
-        stops: [
-            { name: 'Waduk Ria Rio', lat: -6.170206, lng: 106.878782, kec: 'Pulo Gadung', kel: 'Kayu Putih', koord: 'Amirudin' },
-            { name: 'Kali Cipinang Lontar', lat: -6.211495, lng: 106.897201, kec: 'Jatinegara', kel: 'Cipinang Muara', koord: 'Kurniawan' },
-            { name: 'Kali Buaran Raden Inten', lat: -6.229100, lng: 106.918400, kec: 'Duren Sawit', kel: 'Duren Sawit', koord: 'Subandi' },
-            { name: 'PHB Kodam Jatiwaringin', lat: -6.256586, lng: 106.916042, kec: 'Makasar', kel: 'Cipinang Melayu', koord: 'Tarmizi' }
-        ],
-        via: [
-            [-6.2650, 106.9550], // Kalimalang / Akses JORR
-            [-6.2950, 106.9780], // Rawa Panjang Bekasi
-            [-6.3250, 106.9880]  // Pangkalan 5 Bantargebang
-        ]
-    }
-};
-
-// Schematic Map Fallback Data
-const TPST = [560, 345];
-const ZONES = {
-    Utara: [170, 25, 260, 85],
-    Barat: [30, 125, 175, 140],
-    Pusat: [222, 125, 150, 140],
-    Timur: [390, 125, 175, 140],
-    Selatan: [120, 282, 300, 80]
-};
-const ROUTE = {
-    Pusat: { s: [['Sungai Utan Kayu', [262, 155]], ['Waduk Melati', [330, 168]], ['Kali Ciliwung Pasar Baru', [345, 215]], ['Saluran Menteng', [270, 240]]], via: [[420, 300]] },
-    Utara: { s: [['Kali Sunter', [225, 55]], ['Kali Karang Anyar', [320, 85]], ['Saluran PHB Boulevard Barat', [400, 60]], ['Kali Cilincing', [470, 100]]], via: [[540, 200], [545, 290]] },
-    Barat: { s: [['Kali Angke Cengkareng', [70, 155]], ['Kali Daan Mogot', [120, 215]], ['Kali Grogol', [165, 170]], ['Saluran Kebon Jeruk', [185, 245]]], via: [[230, 320], [430, 325]] },
-    Selatan: { s: [['Kali Krukut Patal Senayan', [155, 310]], ['Saluran Tebet Timur', [240, 335]], ['Kali Ciliwung MT Haryono', [320, 305]], ['Kali Pesanggrahan', [390, 330]]], via: [[480, 335]] },
-    Timur: { s: [['Kali Sunter Cipinang', [430, 150]], ['KBT Duren Sawit', [510, 160]], ['Saluran Cakung Drain', [500, 225]], ['Kali Buaran', [430, 235]]], via: [[520, 290]] }
-};
-
-// Switch between GIS Map and Schematic Map
-function setMapMode(mode) {
-    currentMapMode = mode;
-    const btnGis = document.getElementById('btnModeGis');
-    const btnSch = document.getElementById('btnModeSchematic');
-    const gisCont = document.getElementById('gisMapContainer');
-    const schCont = document.getElementById('schematicContainer');
-    const hint = document.getElementById('mapHintText');
-
-    if (btnGis && btnSch) {
-        if (mode === 'gis') {
-            btnGis.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60';
-            btnSch.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 text-mut hover:text-ink';
-            if (gisCont) gisCont.classList.remove('hidden');
-            if (schCont) {
-                schCont.classList.add('hidden');
-                schCont.classList.remove('flex');
-            }
-            if (hint) hint.textContent = '💡 Klik nomor pin di peta untuk info titik aliran sungai & ritase muatan';
-            drawGisMap();
-            setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 120);
-        } else {
-            btnSch.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 bg-panel text-ink shadow-xs border border-line/60';
-            btnGis.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition active:scale-95 text-mut hover:text-ink';
-            if (gisCont) gisCont.classList.add('hidden');
-            if (schCont) {
-                schCont.classList.remove('hidden');
-                schCont.classList.add('flex');
-            }
-            if (hint) hint.textContent = 'Indikator titik: 1 - 4 urutan pengambilan sampah skematik';
-            drawSchematicMap();
-        }
-    }
-}
-
-// Distance helper for geospatial path calculation
-function distBetweenPoints(p1, p2) {
-    const dx = (p2[1] - p1[1]) * Math.cos((p1[0] + p2[0]) * Math.PI / 360);
-    const dy = p2[0] - p1[0];
-    return Math.sqrt(dx * dx + dy * dy);
-}
-
-function getRouteDataForRegion(regionKey) {
-    const baseRoute = GIS_ROUTES[regionKey] || GIS_ROUTES['Pusat'];
-    const candidates = SIPEKA_ALL_SPOTS.filter(s => {
-        const wil = s.wilayah_grup || s.kab || '';
-        const lat = Number(s.lat);
-        const lng = Number(s.lng);
-        return isWilayahMatch(wil, regionKey) && Number.isFinite(lat) && Number.isFinite(lng) && lat < -5.8 && lat > -6.5 && lng > 106.5 && lng < 107.2;
-    });
-
-    if (candidates.length === 0) {
-        const fallbackPer = ((WIL[regionKey] || 1050) / baseRoute.stops.length);
-        return {
-            stops: baseRoute.stops.map(s => ({ ...s, predM3: Number((fallbackPer / 100).toFixed(2)) })),
-            via: baseRoute.via
-        };
-    }
-
-    // Ambil 4 titik dengan prediksi volume ML tertinggi di wilayah ini, lalu urutkan dari terjauh ke TPST Bantargebang
-    const top4 = [...candidates]
-        .sort((a, b) => Number(b.ml_prediksi_m3 || 0) - Number(a.ml_prediksi_m3 || 0))
-        .slice(0, 4)
-        .sort((a, b) => distBetweenPoints([Number(b.lat), Number(b.lng)], [GIS_TPST.lat, GIS_TPST.lng]) - distBetweenPoints([Number(a.lat), Number(a.lng)], [GIS_TPST.lat, GIS_TPST.lng]));
-
-    return {
-        stops: top4.map(s => ({
-            name: s.lps,
-            lat: Number(s.lat),
-            lng: Number(s.lng),
-            kec: s.kec || regionKey,
-            kel: s.kel || '-',
-            koord: cleanKoordMeta(s.nama_koordinator).clean,
-            predM3: Number(s.ml_prediksi_m3 || 0)
-        })),
-        via: baseRoute.via
-    };
-}
-
-// Focus on a specific stop from the timeline
-function focusGisStop(idx) {
-    if (currentMapMode !== 'gis' || !leafletMap) return;
-    const r = getRouteDataForRegion(selM);
-    if (!r || !r.stops[idx]) return;
-    const stop = r.stops[idx];
-    leafletMap.flyTo([stop.lat, stop.lng], 14, { duration: 0.6 });
-    if (gisStopMarkers && gisStopMarkers[idx]) {
-        setTimeout(() => {
-            gisStopMarkers[idx].openPopup();
-        }, 450);
-    }
-}
-
-// Render Leaflet GIS Real Map
-function drawGisMap() {
-    const mapEl = document.getElementById('leafletMap');
-    if (!mapEl) return;
-
-    if (typeof L === 'undefined') {
-        setMapMode('schematic');
-        return;
-    }
-
-    if (!leafletMap) {
-        leafletMap = L.map('leafletMap', {
-            zoomControl: true,
-            attributionControl: true,
-            maxZoom: 18,
-            minZoom: 9
-        });
-
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
-        }).addTo(leafletMap);
-
-        gisMarkersGroup = L.layerGroup().addTo(leafletMap);
-    } else {
-        gisMarkersGroup.clearLayers();
-    }
-
-    const r = getRouteDataForRegion(selM);
-    const pathCoords = [
-        ...r.stops.map(s => [s.lat, s.lng]),
-        ...r.via,
-        [GIS_TPST.lat, GIS_TPST.lng]
-    ];
-
-    // Glowing corridor route line
-    L.polyline(pathCoords, {
-        color: '#E8590C',
-        weight: 6,
-        opacity: 0.25,
-        lineCap: 'round',
-        lineJoin: 'round'
-    }).addTo(gisMarkersGroup);
-
-    // Main dashed transport polyline
-    const mainLine = L.polyline(pathCoords, {
-        color: '#E8590C',
-        weight: 3.5,
-        opacity: 0.95,
-        dashArray: '8, 8',
-        lineCap: 'round',
-        lineJoin: 'round'
-    }).addTo(gisMarkersGroup);
-
-    // Stops markers (1 to 4) with per-spot ML predictions
-    gisStopMarkers = [];
-    r.stops.forEach((s, i) => {
-        const predFmt = Number(s.predM3 || 0).toFixed(2).replace('.', ',');
-        const icon = L.divIcon({
-            className: 'custom-stop-marker',
-            html: `
-                <div class="relative flex items-center justify-center cursor-pointer group">
-                    <span class="w-8 h-8 rounded-full bg-white border-2 border-[#E8590C] text-[#14211C] font-extrabold text-xs flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">${i + 1}</span>
-                </div>
-            `,
-            iconSize: [32, 32],
-            iconAnchor: [16, 16],
-            popupAnchor: [0, -18]
-        });
-
-        const marker = L.marker([s.lat, s.lng], { icon }).addTo(gisMarkersGroup);
-        gisStopMarkers.push(marker);
-        marker.bindPopup(`
-            <div class="p-2 space-y-1.5 text-xs font-sans min-w-[210px]">
-                <div class="flex items-center gap-2 font-bold text-ink">
-                    <span class="w-5 h-5 rounded-full bg-[#E8590C] text-white flex items-center justify-center text-[10px] shrink-0 font-extrabold">${i + 1}</span>
-                    <span class="truncate">${escapeHtmlAttr(s.name)}</span>
-                </div>
-                <div class="text-mut text-[11px] leading-tight">Kec. ${escapeHtmlAttr(s.kec)} · Kel. ${escapeHtmlAttr(s.kel)}</div>
-                <div class="pt-1.5 border-t border-line/60 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-[#E8590C]">Prediksi Titik: ${predFmt} m³</span>
-                    <span class="text-mut font-medium text-[10px] truncate max-w-[95px]">${escapeHtmlAttr(s.koord)}</span>
-                </div>
-            </div>
-        `);
-    });
-
-    // TPST Bantargebang Marker
-    const tpstIcon = L.divIcon({
-        className: 'custom-tpst-marker',
-        html: `
-            <div class="relative flex items-center justify-center cursor-pointer">
-                <span class="relative w-9 h-9 rounded-2xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shadow-lg border-2 border-white">
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                </span>
-            </div>
-        `,
-        iconSize: [36, 36],
-        iconAnchor: [18, 18],
-        popupAnchor: [0, -20]
-    });
-
-    const tpstMarker = L.marker([GIS_TPST.lat, GIS_TPST.lng], { icon: tpstIcon }).addTo(gisMarkersGroup);
-    tpstMarker.bindPopup(`
-        <div class="p-2 space-y-1.5 text-xs font-sans min-w-[210px]">
-            <div class="font-extrabold text-emerald-700 flex items-center gap-1.5 text-sm">
-                <span>🏭</span> ${GIS_TPST.name}
-            </div>
-            <p class="text-mut text-[11px] leading-relaxed">${GIS_TPST.desc}</p>
-            <div class="pt-1.5 border-t border-line/60 text-[11px] font-bold text-ink">
-                ✓ Tempat Penimbangan & Pembongkaran Akhir
-            </div>
-        </div>
-    `);
-
-    // Fit map bounds cleanly with comfortable padding
-    leafletMap.fitBounds(mainLine.getBounds(), {
-        padding: [35, 35],
-        maxZoom: 13
-    });
-}
-
-// Render Schematic Vector Map (Fallback / Alternative View)
-function drawSchematicMap() {
-    const R = ROUTE[selM];
-    const pts = [...R.s.map(a => a[1]), ...R.via, TPST];
-    const d = 'M' + pts.map(p => p.join(' ')).join('L');
-
-    let g = '';
-    for (const [k, z] of Object.entries(ZONES)) {
-        g += `<rect class="zone ${k === selM ? 'on' : ''}" x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" rx="24"/><text x="${z[0] + z[2] / 2}" y="${z[1] + z[3] - 12}" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="800">${k}</text>`;
-    }
-    g += `<path d="${d}" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path id="rp" d="${d}" fill="none" stroke="none"/>`;
-
-    R.s.forEach((s, i) => {
-        g += `<circle cx="${s[1][0]}" cy="${s[1][1]}" r="13" fill="var(--panel)" stroke="var(--acc)" stroke-width="2.8"/><text x="${s[1][0]}" y="${s[1][1] + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">${i + 1}</text>`;
-    });
-
-    g += `<g transform="translate(${TPST[0]} ${TPST[1]})"><rect x="-24" y="-16" width="48" height="32" rx="10" fill="var(--grn)"/><path d="M-9 6l4-9 4 9m-7-3h6M4 6v-9h5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><text x="${TPST[0]}" y="${TPST[1] + 32}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">TPST Bantargebang</text>`;
-
-    const mapEl = document.getElementById('map');
-    if (mapEl) mapEl.innerHTML = g;
-}
-
-// Main View Router for Rute
-function drawM() {
-    const chipsM = document.getElementById('chipsM');
-    if (chipsM) {
-        chipsM.innerHTML = Object.keys(WIL).map(k =>
-            `<button type="button" class="chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${k === selM ? 'on bg-acc text-white shadow-xs' : 'bg-surface text-mut border border-line hover:border-ink hover:text-ink'}" data-k="${k}">Jakarta ${k}</button>`
-        ).join('');
-        chipsM.onclick = e => {
-            const b = e.target.closest('.chip');
-            if (b && b.dataset.k) { selM = b.dataset.k; drawM(); }
-        };
-    }
-
-    if (currentMapMode === 'gis') {
-        drawGisMap();
-    } else {
-        drawSchematicMap();
-    }
-
-    const rGis = getRouteDataForRegion(selM);
-    const cachedRegion = mlDailyCache[`${selM}|daily`];
-    const tot = (cachedRegion && cachedRegion[30] ? cachedRegion[30].v : null)
-        ?? (mlSummaryCache['daily']?.find(x => x.wilayah === `Jakarta ${selM}`)?.volume_rata_rata)
-        ?? series(selM)[30].v;
-    if (!cachedRegion) {
-        fetchDailySeries(selM, 'daily').then(s => {
-            if (s && s[30]) {
-                const routeS2 = document.getElementById('routeS');
-                if (routeS2) routeS2.textContent = `${trk(s[30].v)} truk wilayah · ${rGis.stops.length} titik prioritas`;
-            }
-        });
-    }
-    const routeT = document.getElementById('routeT');
-    const routeS = document.getElementById('routeS');
-    const stops = document.getElementById('stops');
-
-    if (routeT) routeT.textContent = 'Jakarta ' + selM;
-    if (routeS) routeS.textContent = `${trk(tot)} truk wilayah · ${rGis.stops.length} titik prioritas`;
-    if (stops) {
-        stops.innerHTML = rGis.stops.map((s, i) => {
-            const predFmt = Number(s.predM3 || 0).toFixed(2).replace('.', ',');
-            const needTruk = Math.max(1, Math.ceil((s.predM3 || 0) / 16));
-            return `
-            <li class="flex gap-3.5 items-start cursor-pointer group" onclick="focusGisStop(${i})">
-                <span class="shrink-0 w-8 h-8 rounded-full border-2 border-acc bg-panel text-ink grid place-items-center text-xs font-extrabold shadow-xs group-hover:scale-110 group-hover:bg-acc group-hover:text-white transition-all">${i + 1}</span>
-                <div class="flex-1">
-                    <div class="font-bold text-ink group-hover:text-acc transition-colors">${escapeHtmlAttr(s.name)}</div>
-                    <div class="text-xs text-mut num">Prioritas #${i + 1} · prediksi ${predFmt} m³/hari (${needTruk} truk · Kec. ${escapeHtmlAttr(s.kec)})</div>
-                </div>
-            </li>
-        `;
-        }).join('') + `
-            <li class="flex gap-3.5 items-start">
-                <span class="shrink-0 w-8 h-8 rounded-full bg-emerald-600 text-white grid place-items-center text-xs font-bold shadow-xs">✓</span>
-                <div>
-                    <div class="font-bold text-ink">TPST Bantargebang</div>
-                    <div class="text-xs text-mut">Penimbangan akhir & pengosongan muatan (Bekasi)</div>
-                </div>
-            </li>
-        `;
-    }
 }
 
 // --- Modal Helper Functions ---
@@ -1185,9 +1101,10 @@ function showToast(msg, icon = 'info') {
     }, 3200);
 }
 
-// --- Interactive: Titik Pantau (Server-Side Paginated Lazy Loading) ---
+// --- Interactive: Titik Pantau (Server-Side Paginated Lazy Loading & Instant Client Cache) ---
 let SIPEKA_ALL_SPOTS = Array.isArray(SIPEKA_ML_CFG.spots) ? SIPEKA_ML_CFG.spots : [];
 let spotsLoadPromise = null;
+const spotQueryCache = new Map();
 const SPOT_PAGE_STEP = 24;
 let spotLoadedCount = Array.isArray(SIPEKA_ML_CFG.spots) ? SIPEKA_ML_CFG.spots.length : 12;
 let spotTotalAvailable = Number(SIPEKA_ML_CFG.totalSpots || 974);
@@ -1197,6 +1114,19 @@ let spotIsFetching = false;
 let spotHasMore = true;
 let spotSearchTimer = null;
 let spotIntersectionObserver = null;
+
+function getFilteredSpotsInMemory(wil, query) {
+    if (!Array.isArray(SIPEKA_ALL_SPOTS) || SIPEKA_ALL_SPOTS.length === 0) return [];
+    const q = (query || '').toLowerCase().trim();
+    return SIPEKA_ALL_SPOTS.filter(s => {
+        if (!isWilayahMatch(s.wilayah_grup || s.kab, wil)) return false;
+        if (q) {
+            const haystack = `${s.lps || ''} ${s.kel || ''} ${s.kec || ''} ${s.kab || ''} ${s.nama_koordinator || ''}`.toLowerCase();
+            if (!haystack.includes(q)) return false;
+        }
+        return true;
+    });
+}
 
 function ensureAllSpotsLoaded() {
     if (SIPEKA_ALL_SPOTS.length > 50) return Promise.resolve(SIPEKA_ALL_SPOTS);
@@ -1273,8 +1203,8 @@ function buildSpotCardHtml(spot) {
                     <span class="text-[11px] font-bold text-mut px-2.5 py-1 rounded-lg bg-surface border border-line font-mono">
                         #${spot.id_spot} · ${escapeHtmlAttr(spot.kec || spot.wilayah_grup)}
                     </span>
-                    <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeCls}">
-                        <i class="w-1.5 h-1.5 rounded-full ${dotCls}"></i> ${statusLabel}
+                    <span class="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeCls}">
+                        ${statusLabel}
                     </span>
                 </div>
                 <h3 class="font-head font-extrabold text-base text-ink mb-1 line-clamp-1 tracking-tight" title="${escapeHtmlAttr(spot.lps)}">
@@ -1341,18 +1271,24 @@ function updateSpotPaginationUI(loaded, total, hasMore) {
     const infoEl = document.getElementById('spotPaginationInfo');
     const btnMore = document.getElementById('btnLoadMoreSpots');
     const btnAll = document.getElementById('btnShowAllSpots');
+    const totalCountEl = document.getElementById('totalSpotsCount');
+
+    if (totalCountEl && total !== undefined) {
+        const filterNote = (spotActiveWilayah && spotActiveWilayah !== 'SEMUA') ? ' (' + spotActiveWilayah + ')' : '';
+        totalCountEl.textContent = total + ' titik' + filterNote;
+    }
 
     if (infoEl) {
-        const filterNote = (spotActiveWilayah && spotActiveWilayah !== 'SEMUA') ? ` (${spotActiveWilayah})` : '';
-        infoEl.textContent = `Menampilkan ${loaded} dari ${total} titik${filterNote}`;
+        const filterNote = (spotActiveWilayah && spotActiveWilayah !== 'SEMUA') ? ' (' + spotActiveWilayah + ')' : '';
+        infoEl.textContent = 'Menampilkan ' + loaded + ' dari ' + total + ' titik' + filterNote;
     }
 
     if (btnMore) {
         btnMore.style.display = hasMore ? '' : 'none';
         btnMore.disabled = spotIsFetching;
         btnMore.innerHTML = spotIsFetching
-            ? `<span class="inline-flex items-center gap-2"><svg class="w-3.5 h-3.5 animate-spin text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Memuat titik...</span>`
-            : `Muat ${Math.min(SPOT_PAGE_STEP, Math.max(1, total - loaded))} Titik Lagi`;
+            ? '<span class="inline-flex items-center gap-2"><svg class="w-3.5 h-3.5 animate-spin text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Memuat titik...</span>'
+            : 'Muat ' + Math.min(SPOT_PAGE_STEP, Math.max(1, total - loaded)) + ' Titik Lagi';
     }
 
     if (btnAll) {
@@ -1363,6 +1299,25 @@ function updateSpotPaginationUI(loaded, total, hasMore) {
 
 async function loadMoreSpots(step = SPOT_PAGE_STEP) {
     if (spotIsFetching || !spotHasMore) return;
+
+    // 1. INSTAN DARI MEMORI: Jika data lengkap sudah tersedia di browser (0ms)
+    if (SIPEKA_ALL_SPOTS.length > 50) {
+        const allFiltered = getFilteredSpotsInMemory(spotActiveWilayah, spotSearchQuery);
+        const nextSlice = allFiltered.slice(spotLoadedCount, spotLoadedCount + step);
+        if (nextSlice.length > 0) {
+            const grid = document.getElementById('spotCardsGrid');
+            if (grid) {
+                grid.insertAdjacentHTML('beforeend', nextSlice.map(buildSpotCardHtml).join(''));
+            }
+            spotLoadedCount += nextSlice.length;
+            spotHasMore = spotLoadedCount < allFiltered.length;
+        } else {
+            spotHasMore = false;
+        }
+        updateSpotPaginationUI(spotLoadedCount, spotTotalAvailable, spotHasMore);
+        return;
+    }
+
     spotIsFetching = true;
     updateSpotPaginationUI(spotLoadedCount, spotTotalAvailable, spotHasMore);
 
@@ -1379,15 +1334,14 @@ async function loadMoreSpots(step = SPOT_PAGE_STEP) {
     }
 
     try {
-        const res = await fetch(`${baseUrl}?${params.toString()}`);
+        const res = await fetch(baseUrl + '?' + params.toString());
         if (!res.ok) throw new Error('Gagal memuat titik pantau');
         const payload = await res.json();
 
         if (payload && Array.isArray(payload.data) && payload.data.length > 0) {
             const grid = document.getElementById('spotCardsGrid');
             if (grid) {
-                const html = payload.data.map(buildSpotCardHtml).join('');
-                grid.insertAdjacentHTML('beforeend', html);
+                grid.insertAdjacentHTML('beforeend', payload.data.map(buildSpotCardHtml).join(''));
             }
             spotLoadedCount += payload.data.length;
             spotTotalAvailable = payload.total ?? spotTotalAvailable;
@@ -1425,21 +1379,21 @@ function filterSpotCards() {
         const input = document.getElementById('searchSpotInput');
         spotSearchQuery = input?.value.trim().toLowerCase() || '';
         fetchAndResetSpotGrid();
-    }, 280);
+    }, 150);
 }
 
 function filterByWilayah(wil) {
+    if (spotActiveWilayah === wil && spotLoadedCount > 0) return;
     spotActiveWilayah = wil;
 
-    // Update active styles chip filter
+    // Update active styles chip filter seketika tanpa lag
     document.querySelectorAll('.spot-filter-chip').forEach(c => {
         const chipWil = c.dataset.wil || '';
         const active = chipWil === wil || isWilayahMatch(chipWil, wil);
-        c.className = `spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 whitespace-nowrap ${
-            active
+        c.className = 'spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 whitespace-nowrap ' +
+            (active
                 ? 'bg-acc text-white border border-acc shadow-2xs'
-                : 'bg-surface text-mut border border-line hover:border-ink hover:text-ink'
-        }`;
+                : 'bg-surface text-mut border border-line hover:border-ink hover:text-ink');
     });
 
     fetchAndResetSpotGrid();
@@ -1449,19 +1403,57 @@ async function fetchAndResetSpotGrid() {
     const grid = document.getElementById('spotCardsGrid');
     if (!grid) return;
 
+    // 1. FILTER INSTAN DI MEMORI: Jika SIPEKA_ALL_SPOTS sudah tersedia (0ms, 60fps)
+    if (SIPEKA_ALL_SPOTS.length > 50) {
+        spotIsFetching = false;
+        const allFiltered = getFilteredSpotsInMemory(spotActiveWilayah, spotSearchQuery);
+        spotTotalAvailable = allFiltered.length;
+        spotLoadedCount = Math.min(SPOT_PAGE_STEP, allFiltered.length);
+        spotHasMore = spotLoadedCount < spotTotalAvailable;
+
+        if (allFiltered.length > 0) {
+            const paged = allFiltered.slice(0, spotLoadedCount);
+            grid.innerHTML = paged.map(buildSpotCardHtml).join('');
+        } else {
+            grid.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 p-8 text-center rounded-3xl bg-panel border border-line text-sm text-mut">Tidak ada titik saluran yang sesuai dengan kriteria filter atau pencarian.</div>';
+        }
+
+        updateSpotPaginationUI(spotLoadedCount, spotTotalAvailable, spotHasMore);
+        return;
+    }
+
+    // 2. CEK CLIENT CACHE QUERY
+    const cacheKey = spotActiveWilayah + '|' + spotSearchQuery + '|0|' + SPOT_PAGE_STEP;
+    if (spotQueryCache.has(cacheKey)) {
+        const payload = spotQueryCache.get(cacheKey);
+        spotIsFetching = false;
+        if (payload && Array.isArray(payload.data) && payload.data.length > 0) {
+            grid.innerHTML = payload.data.map(buildSpotCardHtml).join('');
+            spotLoadedCount = payload.data.length;
+            spotTotalAvailable = payload.total ?? payload.data.length;
+            spotHasMore = Boolean(payload.has_more);
+        } else {
+            grid.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 p-8 text-center rounded-3xl bg-panel border border-line text-sm text-mut">Tidak ada titik saluran yang sesuai dengan kriteria filter atau pencarian.</div>';
+            spotLoadedCount = 0;
+            spotTotalAvailable = 0;
+            spotHasMore = false;
+        }
+        updateSpotPaginationUI(spotLoadedCount, spotTotalAvailable, spotHasMore);
+        return;
+    }
+
+    // 3. Fallback jika data belum ada di client
     spotIsFetching = true;
     spotLoadedCount = 0;
     spotHasMore = true;
 
-    grid.innerHTML = `
-        <div class="sm:col-span-2 lg:col-span-3 py-16 text-center text-mut text-xs sm:text-sm flex flex-col items-center justify-center gap-3">
-            <svg class="w-6 h-6 animate-spin text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-            </svg>
-            <span class="font-medium">Memuat titik pantau ${spotActiveWilayah !== 'SEMUA' ? spotActiveWilayah : ''}...</span>
-        </div>
-    `;
+    grid.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 py-12 text-center text-mut text-xs sm:text-sm flex flex-col items-center justify-center gap-3">' +
+        '<svg class="w-6 h-6 animate-spin text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor">' +
+            '<circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle>' +
+            '<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>' +
+        '</svg>' +
+        '<span class="font-medium">Memuat titik pantau ' + (spotActiveWilayah !== 'SEMUA' ? spotActiveWilayah : '') + '...</span>' +
+    '</div>';
 
     updateSpotPaginationUI(0, spotTotalAvailable, true);
 
@@ -1478,9 +1470,11 @@ async function fetchAndResetSpotGrid() {
     }
 
     try {
-        const res = await fetch(`${baseUrl}?${params.toString()}`);
+        const res = await fetch(baseUrl + '?' + params.toString());
         if (!res.ok) throw new Error('Gagal memuat titik pantau');
         const payload = await res.json();
+
+        spotQueryCache.set(cacheKey, payload);
 
         if (payload && Array.isArray(payload.data) && payload.data.length > 0) {
             grid.innerHTML = payload.data.map(buildSpotCardHtml).join('');
@@ -1499,6 +1493,11 @@ async function fetchAndResetSpotGrid() {
     } finally {
         spotIsFetching = false;
         updateSpotPaginationUI(spotLoadedCount, spotTotalAvailable, spotHasMore);
+    }
+
+    // Pastikan data lengkap tetap dimuat asinkron di latar belakang
+    if (SIPEKA_ALL_SPOTS.length <= 50) {
+        ensureAllSpotsLoaded();
     }
 }
 
@@ -1544,8 +1543,7 @@ function cekKedaruratanModal(nama, statusLabel, statusKedaruratan, volume, truk,
     const elBadge = document.getElementById('cekBadgeStatus');
     if (elBadge) {
         elBadge.innerHTML = `
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border ${badgeClass}">
-                <i class="w-2 h-2 rounded-full ${dotClass}"></i>
+            <span class="inline-flex items-center text-xs font-bold px-3 py-1 rounded-full border ${badgeClass}">
                 ${statusLabel || 'Aman'}
             </span>
         `;
@@ -1668,8 +1666,8 @@ function handleSimpanLaporan(e) {
                 <div class="text-[11px] text-mut num font-medium">${ritase} rit</div>
             </td>
             <td class="py-3 px-2 whitespace-nowrap">
-                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-blue-500/15 text-blue-600 border-blue-500/20">
-                    <i class="w-1.5 h-1.5 rounded-full bg-blue-500"></i> Pending
+                <span class="inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-blue-500/15 text-blue-600 border-blue-500/20">
+                    Pending
                 </span>
             </td>
             <td class="py-3 px-2 text-right whitespace-nowrap">
@@ -1877,8 +1875,8 @@ function buildAdminSpotRowHtml(s, isNew = false) {
             <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
             ${escapeHtmlAttr(s.alat)}
         </span>`
-        : `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
-            <i class="w-1.5 h-1.5 rounded-full bg-mut/40"></i> Tidak Ada
+        : `<span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
+            Tidak Ada
         </span>`;
 
     return `
@@ -2088,8 +2086,8 @@ function insertAdminSpotRow(s, isNew = false) {
             <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
             ${s.alat}
         </span>`
-        : `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
-            <i class="w-1.5 h-1.5 rounded-full bg-mut/40"></i> Tidak Ada
+        : `<span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
+            Tidak Ada
         </span>`;
 
     tr.innerHTML = `
@@ -2323,8 +2321,8 @@ function handleAdminUpdateLokasi(e) {
                 <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                 ${alat}
             </span>`
-            : `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
-                <i class="w-1.5 h-1.5 rounded-full bg-mut/40"></i> Tidak Ada
+            : `<span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
+                Tidak Ada
             </span>`;
 
         row.children[1].innerHTML = `<div>${nama}</div><div class="text-[11px] text-mut font-mono font-normal">${lat}, ${lng}</div>`;
@@ -2432,8 +2430,8 @@ function adminVerifikasiLaporan(id) {
     if (row) {
         if (row.children[5]) {
             row.children[5].innerHTML = `
-                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20">
-                    <i class="w-1.5 h-1.5 rounded-full bg-emerald-500"></i> Terverifikasi
+                <span class="inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20">
+                    Terverifikasi
                 </span>
             `;
         }
@@ -2650,8 +2648,8 @@ function insertPetugasRow(p, isNew = false) {
         <td class="p-4 text-xs font-mono text-mut font-semibold">${p.telp}</td>
         <td class="p-4 text-xs text-ink font-bold">${p.tugas}</td>
         <td class="p-4">
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${p.status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line'}">
-                <i class="w-1.5 h-1.5 rounded-full ${p.status === 'Aktif' ? 'bg-emerald-500' : 'bg-mut'}"></i> ${p.status || 'Aktif'}
+            <span class="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full border ${p.status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line'}">
+                ${p.status || 'Aktif'}
             </span>
         </td>
         <td class="p-4 text-right whitespace-nowrap">
@@ -2780,8 +2778,7 @@ function handleAdminUpdatePetugas(e) {
         row.children[4].textContent = tugas;
 
         const badgeClass = status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line';
-        const dotClass = status === 'Aktif' ? 'bg-emerald-500' : 'bg-mut';
-        row.children[5].innerHTML = `<span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}"><i class="w-1.5 h-1.5 rounded-full ${dotClass}"></i> ${status}</span>`;
+        row.children[5].innerHTML = `<span class="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${status}</span>`;
 
         const editBtn = row.querySelector('button[onclick*="triggerEditPetugas"]');
         if (editBtn) {
@@ -2887,8 +2884,7 @@ function restoreLocalPetugas() {
             row.children[4].textContent = data.tugas;
 
             const badgeClass = data.status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line';
-            const dotClass = data.status === 'Aktif' ? 'bg-emerald-500' : 'bg-mut';
-            row.children[5].innerHTML = `<span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}"><i class="w-1.5 h-1.5 rounded-full ${dotClass}"></i> ${data.status}</span>`;
+            row.children[5].innerHTML = `<span class="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${data.status}</span>`;
 
             const editBtn = row.querySelector('button[onclick*="triggerEditPetugas"]');
             if (editBtn) {
@@ -2973,6 +2969,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Inisialisasi IntersectionObserver untuk Auto Scroll Lazy Loading Titik Pantau
     initSpotInfiniteScroll();
+
+    // Preload semua titik secara non-blocking di background agar filter wilayah & pencarian langsung instan (0ms)
+    setTimeout(() => ensureAllSpotsLoaded(), 200);
 });
 
 // Explicit Global Exports for Inline HTML Handlers
@@ -2981,11 +2980,12 @@ window.filterSpotCards = filterSpotCards;
 window.loadMoreSpots = loadMoreSpots;
 window.loadAllSpots = loadAllSpots;
 window.drawR = drawR;
-window.drawM = drawM;
 window.drawP = drawP;
 window.go = go;
 window.setRole = setRole;
 window.setTimeframe = setTimeframe;
+window.selectPredRegion = selectPredRegion;
+window.renderPrediksiChart = renderPrediksiChart;
 window.adminFilterSpots = adminFilterSpots;
 window.normalizeWilayah = normalizeWilayah;
 window.isWilayahMatch = isWilayahMatch;

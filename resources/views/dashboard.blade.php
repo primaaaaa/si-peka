@@ -4,7 +4,6 @@
     @include('petugas.prediksi')
     @include('petugas.titik-pantau')
     @include('petugas.laporan')
-    @include('petugas.rute')
 
     <!-- ==================== VIEW MODULAR: ADMINISTRATOR ==================== -->
     @include('admin.master-lokasi')

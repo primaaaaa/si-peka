@@ -4,9 +4,6 @@
     <div class="space-y-4">
         <div>
             <div class="flex items-center gap-2 mb-2">
-                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 tracking-normal">
-                    Ringkasan Operasional
-                </span>
                 <span class="text-xs text-mut" id="heroDate"></span>
             </div>
             <h1 class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl leading-tight text-ink tracking-tight" id="heroH">

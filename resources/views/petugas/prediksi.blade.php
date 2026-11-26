@@ -32,6 +32,45 @@
         </div>
     </div>
 
+    <!-- Grafik Visualisasi Tren Prediksi Utama (Interactive Multi-Wilayah & Timeframe) -->
+    <div class="rounded-3xl bg-panel border border-line p-5 sm:p-7 shadow-subtle flex flex-col justify-between">
+        <div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-acc animate-pulse"></span>
+                        <h2 class="font-head font-extrabold text-lg sm:text-xl text-ink tracking-tight" id="predChartTitle">
+                            Grafik Tren Proyeksi Volume Sampah
+                        </h2>
+                    </div>
+                    <p class="text-xs text-mut mt-0.5" id="predChartSubtitle">
+                        Proyeksi estimasi volume sampah per wilayah DKI Jakarta berdasarkan model Machine Learning.
+                    </p>
+                </div>
+                
+                <!-- Chips Pemilihan / Sorot Wilayah pada Grafik -->
+                <div class="flex flex-wrap items-center gap-1.5 select-none" id="predRegionChips" role="group" aria-label="Pilih wilayah untuk sorot grafik"></div>
+            </div>
+
+            <!-- SVG Container Grafik Prediksi Interaktif -->
+            <div class="relative mt-3" id="predChartBox">
+                <svg id="predChartSvg" viewBox="0 0 760 280" class="w-full h-auto touch-pan-y" role="img" aria-label="Grafik tren proyeksi volume sampah"></svg>
+                <!-- Floating Interactive Tooltip -->
+                <div id="predTip" class="pointer-events-none absolute hidden -translate-x-1/2 rounded-xl bg-ink/95 backdrop-blur-md text-bg text-xs px-3.5 py-2.5 shadow-2xl whitespace-nowrap z-20 border border-line/20 transition-all"></div>
+            </div>
+        </div>
+
+        <!-- Legend & Keterangan Grafik -->
+        <div class="pt-4 mt-2 border-t border-line flex flex-wrap items-center justify-between gap-3 text-xs text-mut">
+            <div class="flex flex-wrap items-center gap-3.5 text-xs font-semibold" id="predChartLegend">
+                <!-- Dynamic legend with colors -->
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-mut">
+                <span>Klik chip wilayah atau baris tabel di bawah untuk menyorot kurva spesifik.</span>
+            </div>
+        </div>
+    </div>
+
     <!-- Tabel Prediksi per Wilayah Kota Administrasi -->
     <div class="rounded-3xl bg-panel border border-line overflow-hidden shadow-subtle">
         <div class="overflow-x-auto">

@@ -72,7 +72,7 @@
                         <span class="text-[11px] font-bold text-mut px-2.5 py-1 rounded-lg bg-surface border border-line font-mono">
                             #{{ $spot->id_spot }} · {{ $spot->kec ?? $spot->wilayah_grup }}
                         </span>
-                        <x-badge :variant="$statusKedaruratan">
+                        <x-badge :variant="$statusKedaruratan" :dot="false">
                             {{ $statusLabel }}
                         </x-badge>
                     </div>

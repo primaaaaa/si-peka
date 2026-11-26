@@ -341,7 +341,7 @@ def get_prediction_summary(
     if timeframe == "weekly":
         fut_dates = [today + timedelta(days=d) for d in range(1, 29)]
     elif timeframe == "monthly":
-        fut_dates = [today + timedelta(days=d) for d in range(1, 91)]
+        fut_dates = [today + timedelta(days=d) for d in range(1, 181)]
     else:
         fut_dates = [today + timedelta(days=d) for d in range(1, 8)]
 
@@ -366,11 +366,11 @@ def get_prediction_summary(
         else:
             status = "Normal"
 
-        # Sparkline 7 titik untuk tabel UI
+        # Sparkline titik data untuk tabel & visualisasi tren UI
         if timeframe == "weekly":
             spark = [round(float(fut_vols[i * 7 : (i + 1) * 7].sum()), 1) for i in range(4)]
         elif timeframe == "monthly":
-            spark = [round(float(fut_vols[i * 30 : (i + 1) * 30].sum()), 1) for i in range(3)]
+            spark = [round(float(fut_vols[i * 30 : (i + 1) * 30].sum()), 1) for i in range(6)]
         else:
             spark = [round(float(v), 1) for v in fut_vols[:7]]
 

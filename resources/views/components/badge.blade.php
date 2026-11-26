@@ -1,6 +1,6 @@
 @props([
     'variant' => 'normal', // normal, waspada, siaga, info, mut
-    'dot' => true,
+    'dot' => false,
 ])
 
 @php
@@ -21,7 +21,7 @@ $dotColor = match($variant) {
 };
 @endphp
 
-<span {{ $attributes->merge(['class' => 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ' . $classes]) }}>
+<span {{ $attributes->merge(['class' => 'inline-flex items-center ' . ($dot ? 'gap-1.5 ' : '') . 'text-[11px] font-bold px-2.5 py-0.5 rounded-full border ' . $classes]) }}>
     @if($dot)
         <i class="w-1.5 h-1.5 rounded-full {{ $dotColor }}" aria-hidden="true"></i>
     @endif
