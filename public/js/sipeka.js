@@ -468,11 +468,11 @@ function chart(S) {
         dot.setAttribute('cx', x(i));
         dot.setAttribute('cy', y(s.v));
         tip.innerHTML = `
-            <div class="text-[10px] text-mut font-semibold mb-0.5">${DAYS_FULL[s.d.getDay()]}, ${dFmt(s.d)} · ${s.pred ? 'Prediksi Model ML' : 'Baseline Model'}</div>
-            <div class="font-extrabold text-sm text-bg flex items-center gap-1.5 num">
+            <div class="text-[10px] text-[#C6D3CC] tip-muted font-semibold mb-0.5">${DAYS_FULL[s.d.getDay()]}, ${dFmt(s.d)} · ${s.pred ? 'Prediksi Model ML' : 'Baseline Model'}</div>
+            <div class="font-extrabold text-sm text-[#FBFCFA] flex items-center gap-1.5 num">
                 <span class="w-2 h-2 rounded-full ${s.pred ? 'bg-acc' : 'bg-emerald-500'}"></span>
                 ${f0(s.v)} m³
-                <span class="text-[10px] text-mut font-normal">(${trk(s.v)} armada)</span>
+                <span class="text-[10px] text-[#C6D3CC] tip-muted font-normal">(${trk(s.v)} armada)</span>
             </div>
         `;
         tip.style.left = Math.max(70, Math.min(r.width - 70, x(i) / W * r.width)) + 'px';
@@ -739,21 +739,21 @@ function renderPrediksiChart(rows, tf, selRegion) {
                     const col = PRED_COLORS[r.k] || 'var(--acc)';
                     return `
                         <div class="flex items-center justify-between gap-4 py-0.5">
-                            <span class="flex items-center gap-1.5 text-mut">
+                            <span class="flex items-center gap-1.5 text-[#C6D3CC] tip-muted">
                                 <span class="w-2 h-2 rounded-full" style="background-color:${col}"></span>
                                 Jakarta ${r.k}
                             </span>
-                            <span class="font-extrabold text-bg num">${f0(val)} m³</span>
+                            <span class="font-extrabold text-[#FBFCFA] num">${f0(val)} m³</span>
                         </div>
                     `;
                 }).join('');
 
                 tip.innerHTML = `
-                    <div class="text-[11px] text-mut font-semibold mb-1 pb-1 border-b border-line/20">${dateHeader}</div>
+                    <div class="text-[11px] text-[#C6D3CC] tip-muted font-semibold mb-1 pb-1 border-b border-white/15 tip-divider">${dateHeader}</div>
                     <div class="space-y-0.5 text-xs">${rowsList}</div>
-                    <div class="mt-1.5 pt-1.5 border-t border-line/20 flex items-center justify-between gap-3 text-xs">
-                        <span class="font-bold text-acc">Total DKI:</span>
-                        <span class="font-extrabold text-bg num">${f0(totVal)} m³ (${trk(totVal)} truk)</span>
+                    <div class="mt-1.5 pt-1.5 border-t border-white/15 tip-divider flex items-center justify-between gap-3 text-xs">
+                        <span class="font-bold text-[#FF8A4C] tip-accent">Total DKI:</span>
+                        <span class="font-extrabold text-[#FBFCFA] num">${f0(totVal)} m³ (${trk(totVal)} truk)</span>
                     </div>
                 `;
             }
@@ -770,12 +770,12 @@ function renderPrediksiChart(rows, tf, selRegion) {
             if (tip) {
                 const trukCount = trk(val);
                 tip.innerHTML = `
-                    <div class="text-[11px] text-mut font-semibold mb-0.5">${dateHeader}</div>
-                    <div class="text-xs font-bold text-mut mb-1">Jakarta ${selRegion}</div>
-                    <div class="font-extrabold text-sm text-bg flex items-center gap-2 num">
+                    <div class="text-[11px] text-[#C6D3CC] tip-muted font-semibold mb-0.5">${dateHeader}</div>
+                    <div class="text-xs font-bold text-[#C6D3CC] tip-muted mb-1">Jakarta ${selRegion}</div>
+                    <div class="font-extrabold text-sm text-[#FBFCFA] flex items-center gap-2 num">
                         <span class="w-2 h-2 rounded-full" style="background-color:${col}"></span>
                         ${f0(val)} m³
-                        <span class="text-[11px] text-mut font-normal">(${trukCount} truk · ${trukCount * 3} kru)</span>
+                        <span class="text-[11px] text-[#C6D3CC] tip-muted font-normal">(${trukCount} truk · ${trukCount * 3} kru)</span>
                     </div>
                 `;
             }
