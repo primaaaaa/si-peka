@@ -111,7 +111,7 @@
                 <div class="relative mt-4" id="chartBox">
                     <svg id="chart" viewBox="0 0 720 280" class="w-full h-auto touch-pan-y" role="img" aria-label="Grafik volume sampah aktual dan prediksi"></svg>
                     <!-- Floating Interactive Tooltip -->
-                    <div id="tip" class="pointer-events-none absolute hidden -translate-x-1/2 rounded-xl bg-ink/95 backdrop-blur-md text-bg text-xs px-3.5 py-2.5 shadow-2xl whitespace-nowrap z-20 border border-line/20 transition-all"></div>
+                    <div id="tip" class="chart-tooltip pointer-events-none absolute hidden -translate-x-1/2 rounded-xl bg-[#14211C]/95 backdrop-blur-md text-[#FBFCFA] text-xs px-3.5 py-2.5 shadow-2xl whitespace-nowrap z-20 border border-white/15 transition-all"></div>
                 </div>
             </div>
             
