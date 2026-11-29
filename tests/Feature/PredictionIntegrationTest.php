@@ -61,7 +61,7 @@ class PredictionIntegrationTest extends TestCase
 
         $spots = $this->getJson('/ml/spots');
         $spots->assertStatus(200)
-            ->assertJsonPath('total', 974);
+            ->assertJsonPath('total', 963);
 
         // Test endpoint lazy-loading paginasi spot
         $paginated = $this->getJson('/ml/spots?offset=0&limit=12');

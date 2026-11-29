@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
 
         $this->call([
             SpotSeeder::class,
+            SpotAliasSeeder::class,
             PetugasSeeder::class,
             LaporanSeeder::class,
         ]);

@@ -31,6 +31,7 @@ BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "models"
 DATA_DIR = BASE_DIR / "data"
 PHB_V3_FORECAST_FILE = DATA_DIR / "titik_phb_v3_forecast.json"
+SPOT_ALIASES_FILE = DATA_DIR / "spot_aliases.json"
 ACTIVE_MODEL_JSON = MODEL_DIR / "active_model.json"
 
 # Kapasitas asumsi armada truk konveksi/tipper (m³/rit) dan kru per armada
@@ -57,6 +58,7 @@ _model_cache: dict[str, Any] = {
     "pkl_mtime": None,
     "h5_mtime": None,
     "v3_spots_by_id": None,
+    "spot_aliases_by_id": None,
 }
 
 
@@ -102,6 +104,25 @@ def get_v3_spots_by_id() -> dict[int, dict[str, Any]]:
                 by_id[int(item["id"])] = item
     _model_cache["v3_spots_by_id"] = by_id
     return by_id
+
+
+def get_spot_aliases_by_id() -> dict[int, str]:
+    if _model_cache["spot_aliases_by_id"] is not None:
+        return _model_cache["spot_aliases_by_id"]
+
+    aliases_by_id: dict[int, str] = {}
+    if SPOT_ALIASES_FILE.exists():
+        try:
+            payload = json.loads(SPOT_ALIASES_FILE.read_text(encoding="utf-8"))
+            for item in payload:
+                s_id = item.get("id_spot")
+                feat = item.get("nama_fitur_model")
+                if s_id is not None and feat and int(s_id) not in aliases_by_id:
+                    aliases_by_id[int(s_id)] = feat
+        except Exception as exc:
+            print(f"[SiPeka ML] Peringatan saat memuat spot_aliases.json: {exc}", file=sys.stderr)
+    _model_cache["spot_aliases_by_id"] = aliases_by_id
+    return aliases_by_id
 
 
 # Preload model saat startup agar health check & request pertama langsung siap
@@ -409,7 +430,8 @@ def get_spot_prediction(
         raise HTTPException(status_code=404, detail=f"Spot ID {spot_id} tidak ditemukan di profil model / dataset PHB v3.")
 
     target_date = date.fromisoformat(tanggal[:10]) if tanggal else (date.today() + timedelta(days=1))
-    titik_name = spot.get("lps") or spot.get("titik_lokasi")
+    model_alias = get_spot_aliases_by_id().get(spot_id)
+    titik_name = model_alias or spot.get("lps") or spot.get("titik_lokasi")
     pred_one = m.predict_one(
         titik_lokasi=titik_name,
         tanggal=target_date,
@@ -477,12 +499,13 @@ def predict_custom(req: CustomPredictionRequest):
 
     if req.spot_id is not None:
         spot = m.get_spot_by_id(req.spot_id) or get_v3_spots_by_id().get(req.spot_id)
+        model_alias = get_spot_aliases_by_id().get(req.spot_id)
         if spot:
-            titik_nama = req.titik_lokasi or spot.get("lps") or spot.get("titik_lokasi")
+            titik_nama = req.titik_lokasi or model_alias or spot.get("lps") or spot.get("titik_lokasi")
             kec = req.kecamatan or spot.get("kec")
             wil = spot.get("wilayah") or req.wilayah
         else:
-            titik_nama = req.titik_lokasi or req.wilayah
+            titik_nama = req.titik_lokasi or model_alias or req.wilayah
             kec = req.kecamatan
             wil = req.wilayah
     else:

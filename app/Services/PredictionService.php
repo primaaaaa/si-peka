@@ -88,7 +88,7 @@ class PredictionService
             'versi_fitur' => $activeJson['versi_fitur'] ?? $summaryJson['versi_fitur'] ?? 'v2',
             'available_formats' => $formats,
             'total_spots_in_model' => (int) ($summaryJson['jumlah_titik_forecast'] ?? 3072),
-            'jumlah_entri_phb_v3' => (int) ($summaryJson['jumlah_entri_phb_v3'] ?? 974),
+            'jumlah_entri_phb_v3' => (int) ($summaryJson['jumlah_entri_phb_v3'] ?? 963),
             'metrik_validation' => $activeJson['metrik_validation'] ?? $summaryJson['metrik_validation'] ?? [],
             'metrik_test' => $activeJson['metrik_test'] ?? $summaryJson['metrik_test'] ?? [],
         ];

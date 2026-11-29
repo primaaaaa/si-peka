@@ -9,7 +9,7 @@
   "jumlah_baris_test": 158918,
   "jumlah_titik_forecast": 2991,
   "jumlah_titik_berkoordinat": 882,
-  "jumlah_entri_phb_v3": 974,
+  "jumlah_entri_phb_v3": 963,
   "pkl_path": "C:\\Users\\anand\\OneDrive\\Documents\\Project\\Sipeka\\models\\active_model.pkl",
   "h5_path": "C:\\Users\\anand\\OneDrive\\Documents\\Project\\Sipeka\\models\\active_model.h5",
   "titik_v3_forecast_path": "C:\\Users\\anand\\OneDrive\\Documents\\Project\\Sipeka\\data\\serving\\titik_phb_v3_forecast.json",
