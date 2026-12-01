@@ -1,14 +1,10 @@
 <!-- Header mobile (Optimized for iOS notch & modern Android) -->
 <header class="lg:hidden sticky top-0 z-40 flex items-center justify-between px-4 py-3 border-b border-line shadow-xs glass-header-mobile">
-    <div class="flex items-center gap-2.5">
-        <img src="{{ asset('img/logo-sipeka.png') }}" alt="SiPeka Logo" class="logo-sipeka w-8 h-8 rounded-xl object-contain shrink-0">
-        <div>
-            <div class="flex items-center gap-1.5">
-                <span class="font-head font-extrabold text-base tracking-tight leading-none text-ink">SiPeka</span>
-                <span class="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-acc/10 text-acc">DKI</span>
-            </div>
-            <span class="text-[10px] text-mut font-medium block" id="mobileRoleBadge">Petugas Lapangan</span>
-        </div>
+    <div class="flex items-center gap-2.5 min-w-0">
+        <a href="#ringkasan" onclick="go('ringkasan'); return false;" class="flex items-center px-2 py-1 rounded-xl bg-white/95 border border-line/70 shadow-2xs shrink-0" title="SiPeka — UPK Badan Air Jakarta">
+            <img src="{{ asset('img/logo-sipeka-full.png') }}?v={{ file_exists(public_path('img/logo-sipeka-full.png')) ? filemtime(public_path('img/logo-sipeka-full.png')) : time() }}" alt="SiPeka UPK Badan Air Jakarta" class="logo-sipeka h-8 w-auto object-contain">
+        </a>
+        <span class="hidden xs:inline-block text-[10px] text-mut font-semibold truncate px-2 py-0.5 rounded-full bg-surface border border-line" id="mobileRoleBadge">Petugas Lapangan</span>
     </div>
 
     <div class="flex items-center gap-2">
