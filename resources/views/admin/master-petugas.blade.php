@@ -32,6 +32,7 @@
             <select id="adminStatusPetugasFilter" onchange="adminFilterPetugas()" class="px-3.5 py-2 rounded-2xl bg-surface border border-line text-ink text-xs focus:border-acc font-bold outline-none cursor-pointer">
                 <option value="">Semua Status</option>
                 <option value="aktif">Aktif</option>
+                <option value="cuti">Cuti</option>
                 <option value="standby">Standby</option>
             </select>
         </div>
@@ -59,11 +60,13 @@
                             data-search="{{ strtolower($p['nama']) }} {{ strtolower($p['posko']) }} {{ strtolower($p['wilayah']) }} {{ strtolower($p['tugas_aktif']) }}"
                             data-status="{{ strtolower($p['status']) }}">
                             <td class="p-4 font-mono text-xs text-mut font-bold">{{ $p['id'] }}</td>
-                            <td class="p-4 font-bold text-ink flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-full bg-surface border border-line flex items-center justify-center text-xs font-bold text-ink shadow-2xs">
-                                    {{ substr($p['nama'], 0, 1) }}
+                            <td class="p-4 font-bold text-ink">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-surface border border-line flex items-center justify-center text-xs font-bold text-ink shadow-2xs shrink-0">
+                                        {{ substr($p['nama'], 0, 1) }}
+                                    </div>
+                                    <span>{{ $p['nama'] }}</span>
                                 </div>
-                                <span>{{ $p['nama'] }}</span>
                             </td>
                             <td class="p-4 text-xs">
                                 <div class="text-ink font-bold">{{ $p['posko'] }}</div>
@@ -72,7 +75,7 @@
                             <td class="p-4 text-xs font-mono text-mut font-semibold">{{ $p['telepon'] }}</td>
                             <td class="p-4 text-xs text-ink font-bold">{{ $p['tugas_aktif'] }}</td>
                             <td class="p-4">
-                                <x-badge :variant="$p['status'] === 'Aktif' ? 'aktif' : 'mut'">
+                                <x-badge :variant="$p['status'] === 'Aktif' ? 'aktif' : ($p['status'] === 'Cuti' ? 'waspada' : 'mut')">
                                     {{ $p['status'] }}
                                 </x-badge>
                             </td>

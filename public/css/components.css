@@ -58,15 +58,23 @@
     background: var(--panel);
     border: 1px solid var(--line);
     contain: content;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .card-lift:hover {
     border-color: color-mix(in srgb, var(--acc) 45%, var(--line));
+    box-shadow: 0 10px 24px -10px rgba(20, 33, 28, 0.08);
 }
 
-/* Instant zero-latency view routing */
+/* Smooth GPU-composited view routing */
+@keyframes sipekaViewFade {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
 .view { display: none; }
-.view.on { display: block; }
+.view.on {
+    display: block;
+    animation: sipekaViewFade 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
 
 /* Tactile interactive buttons */
 button:not(:disabled):active,

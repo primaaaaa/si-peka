@@ -61,12 +61,13 @@ class SpotController extends Controller
 
         $maxId = Spot::max('id_spot') ?? 0;
         $validated['id_spot'] = $maxId + 1;
-        $validated['kode_kab'] = match ($validated['wilayah_grup']) {
-            'Jakarta Pusat' => 3171,
-            'Jakarta Utara' => 3172,
-            'Jakarta Barat' => 3173,
-            'Jakarta Selatan' => 3174,
-            'Jakarta Timur' => 3175,
+        $wilUpper = strtoupper($validated['wilayah_grup']);
+        $validated['kode_kab'] = match (true) {
+            str_contains($wilUpper, 'PUSAT') => 3171,
+            str_contains($wilUpper, 'UTARA') => 3172,
+            str_contains($wilUpper, 'BARAT') => 3173,
+            str_contains($wilUpper, 'SELATAN') => 3174,
+            str_contains($wilUpper, 'TIMUR') => 3175,
             default => 3100,
         };
         $validated['status_lahan'] = $validated['status_lahan'] ?? 'Pemda';
@@ -123,12 +124,28 @@ class SpotController extends Controller
             'lng' => 'required|numeric',
         ]);
 
+        $wilUpper = strtoupper($validated['wilayah_grup']);
+        $validated['kode_kab'] = match (true) {
+            str_contains($wilUpper, 'PUSAT') => 3171,
+            str_contains($wilUpper, 'UTARA') => 3172,
+            str_contains($wilUpper, 'BARAT') => 3173,
+            str_contains($wilUpper, 'SELATAN') => 3174,
+            str_contains($wilUpper, 'TIMUR') => 3175,
+            default => $spot->kode_kab,
+        };
+
         // Normalisasi enum alat_berat jika ada
         if (isset($validated['alat_berat'])) {
             $rawAlat = $validated['alat_berat'];
             if (! in_array($rawAlat, ['Ya', 'Tidak', 'Tidak Diketahui'], true)) {
                 $validated['alat_berat'] = (! empty($rawAlat) && ! in_array(strtolower($rawAlat), ['tidak', 'tidak ada', '-', 'none'], true)) ? 'Ya' : 'Tidak';
             }
+        }
+
+        // Normalisasi enum truk jika ada
+        if (isset($validated['truk'])) {
+            $rawTruk = $validated['truk'];
+            $validated['truk'] = in_array($rawTruk, ['Ya', 'Tidak', 'Tidak Diketahui'], true) ? $rawTruk : $spot->truk;
         }
 
         $spot->update($validated);
