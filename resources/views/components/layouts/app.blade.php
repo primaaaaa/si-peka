@@ -8,8 +8,10 @@
     <meta name="color-scheme" content="light">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <!-- Favicon: Official SiPeka Squircle Logo -->
-    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v={{ file_exists(public_path('favicon.png')) ? filemtime(public_path('favicon.png')) : time() }}">
+    <!-- Favicon: Official SiPeka Icon -->
+    <link rel="icon" type="image/png" sizes="256x256" href="{{ asset('favicon.png') }}?v={{ file_exists(public_path('favicon.png')) ? filemtime(public_path('favicon.png')) : time() }}">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v={{ file_exists(public_path('favicon.ico')) ? filemtime(public_path('favicon.ico')) : time() }}">
+    <link rel="apple-touch-icon" href="{{ asset('img/logo-sipeka.png') }}">
 
     <!-- Fonts: Plus Jakarta Sans (Clean, Modern, Humanist Enterprise & SaaS Typography) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

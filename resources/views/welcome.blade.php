@@ -6,6 +6,11 @@
 
         <title>{{ config('app.name', 'Laravel') }}</title>
 
+        <!-- Favicon: Official SiPeka Icon -->
+        <link rel="icon" type="image/png" sizes="256x256" href="{{ asset('favicon.png') }}?v={{ file_exists(public_path('favicon.png')) ? filemtime(public_path('favicon.png')) : time() }}">
+        <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v={{ file_exists(public_path('favicon.ico')) ? filemtime(public_path('favicon.ico')) : time() }}">
+        <link rel="apple-touch-icon" href="{{ asset('img/logo-sipeka.png') }}">
+
         @fonts
 
         <!-- Styles / Scripts -->
