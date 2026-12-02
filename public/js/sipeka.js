@@ -245,6 +245,10 @@ function go(t) {
         if (grid && grid.children.length === 0) {
             fetchAndResetSpotGrid();
         }
+        if (spotActiveTab === 'map') {
+            initOrUpdateKedaruratanMap();
+            setTimeout(() => kedaruratanMap?.invalidateSize(), 60);
+        }
     }
     if (t === 'master-lokasi') {
         if (SIPEKA_ALL_SPOTS.length > 0) {
@@ -468,11 +472,11 @@ function chart(S) {
         dot.setAttribute('cx', x(i));
         dot.setAttribute('cy', y(s.v));
         tip.innerHTML = `
-            <div class="text-[10px] text-[#C6D3CC] tip-muted font-semibold mb-0.5">${DAYS_FULL[s.d.getDay()]}, ${dFmt(s.d)} · ${s.pred ? 'Prediksi Model ML' : 'Baseline Model'}</div>
-            <div class="font-extrabold text-sm text-[#FBFCFA] flex items-center gap-1.5 num">
+            <div class="text-[10px] text-mut font-semibold mb-0.5">${DAYS_FULL[s.d.getDay()]}, ${dFmt(s.d)} · ${s.pred ? 'Prediksi Model ML' : 'Baseline Model'}</div>
+            <div class="font-extrabold text-sm text-bg flex items-center gap-1.5 num">
                 <span class="w-2 h-2 rounded-full ${s.pred ? 'bg-acc' : 'bg-emerald-500'}"></span>
                 ${f0(s.v)} m³
-                <span class="text-[10px] text-[#C6D3CC] tip-muted font-normal">(${trk(s.v)} armada)</span>
+                <span class="text-[10px] text-mut font-normal">(${trk(s.v)} armada)</span>
             </div>
         `;
         tip.style.left = Math.max(70, Math.min(r.width - 70, x(i) / W * r.width)) + 'px';
@@ -739,21 +743,21 @@ function renderPrediksiChart(rows, tf, selRegion) {
                     const col = PRED_COLORS[r.k] || 'var(--acc)';
                     return `
                         <div class="flex items-center justify-between gap-4 py-0.5">
-                            <span class="flex items-center gap-1.5 text-[#C6D3CC] tip-muted">
+                            <span class="flex items-center gap-1.5 text-mut">
                                 <span class="w-2 h-2 rounded-full" style="background-color:${col}"></span>
                                 Jakarta ${r.k}
                             </span>
-                            <span class="font-extrabold text-[#FBFCFA] num">${f0(val)} m³</span>
+                            <span class="font-extrabold text-bg num">${f0(val)} m³</span>
                         </div>
                     `;
                 }).join('');
 
                 tip.innerHTML = `
-                    <div class="text-[11px] text-[#C6D3CC] tip-muted font-semibold mb-1 pb-1 border-b border-white/15 tip-divider">${dateHeader}</div>
+                    <div class="text-[11px] text-mut font-semibold mb-1 pb-1 border-b border-line/20">${dateHeader}</div>
                     <div class="space-y-0.5 text-xs">${rowsList}</div>
-                    <div class="mt-1.5 pt-1.5 border-t border-white/15 tip-divider flex items-center justify-between gap-3 text-xs">
-                        <span class="font-bold text-[#FF8A4C] tip-accent">Total DKI:</span>
-                        <span class="font-extrabold text-[#FBFCFA] num">${f0(totVal)} m³ (${trk(totVal)} truk)</span>
+                    <div class="mt-1.5 pt-1.5 border-t border-line/20 flex items-center justify-between gap-3 text-xs">
+                        <span class="font-bold text-acc">Total DKI:</span>
+                        <span class="font-extrabold text-bg num">${f0(totVal)} m³ (${trk(totVal)} truk)</span>
                     </div>
                 `;
             }
@@ -770,12 +774,12 @@ function renderPrediksiChart(rows, tf, selRegion) {
             if (tip) {
                 const trukCount = trk(val);
                 tip.innerHTML = `
-                    <div class="text-[11px] text-[#C6D3CC] tip-muted font-semibold mb-0.5">${dateHeader}</div>
-                    <div class="text-xs font-bold text-[#C6D3CC] tip-muted mb-1">Jakarta ${selRegion}</div>
-                    <div class="font-extrabold text-sm text-[#FBFCFA] flex items-center gap-2 num">
+                    <div class="text-[11px] text-mut font-semibold mb-0.5">${dateHeader}</div>
+                    <div class="text-xs font-bold text-mut mb-1">Jakarta ${selRegion}</div>
+                    <div class="font-extrabold text-sm text-bg flex items-center gap-2 num">
                         <span class="w-2 h-2 rounded-full" style="background-color:${col}"></span>
                         ${f0(val)} m³
-                        <span class="text-[11px] text-[#C6D3CC] tip-muted font-normal">(${trukCount} truk · ${trukCount * 3} kru)</span>
+                        <span class="text-[11px] text-mut font-normal">(${trukCount} truk · ${trukCount * 3} kru)</span>
                     </div>
                 `;
             }
@@ -1523,6 +1527,251 @@ function initSpotInfiniteScroll() {
     });
 
     spotIntersectionObserver.observe(sentinel);
+}
+
+// --- Interactive: Tab Peta Kedaruratan (Leaflet GIS Map & Kabupaten Filter) ---
+let spotActiveTab = 'list';
+let mapActiveKab = 'SEMUA';
+let mapActiveStatus = 'darurat';
+let kedaruratanMap = null;
+let kedaruratanLayerGroup = null;
+
+function switchSpotTab(tab) {
+    spotActiveTab = tab === 'map' ? 'map' : 'list';
+    const listWrap = document.getElementById('spotTabList');
+    const mapWrap = document.getElementById('spotTabMap');
+
+    if (listWrap) listWrap.classList.toggle('hidden', spotActiveTab !== 'list');
+    if (mapWrap) mapWrap.classList.toggle('hidden', spotActiveTab !== 'map');
+
+    document.querySelectorAll('.spot-tab-btn').forEach(btn => {
+        const active = btn.dataset.spotTab === spotActiveTab;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.className = 'spot-tab-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200 whitespace-nowrap active:scale-95 ' +
+            (active
+                ? 'bg-acc text-white shadow-md shadow-acc/25'
+                : 'bg-surface/70 text-mut border border-line/60 hover:bg-surface hover:text-ink hover:border-line');
+    });
+
+    if (spotActiveTab === 'map') {
+        initOrUpdateKedaruratanMap();
+        setTimeout(() => kedaruratanMap?.invalidateSize(), 60);
+    }
+}
+
+function filterMapByKabupaten(kab) {
+    mapActiveKab = kab || 'SEMUA';
+    document.querySelectorAll('.spot-map-kab-badge').forEach(badge => {
+        const target = badge.dataset.mapKab || '';
+        const active = target === mapActiveKab || isWilayahMatch(target, mapActiveKab);
+        badge.className = 'spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 whitespace-nowrap ' +
+            (active
+                ? 'bg-acc text-white border border-acc shadow-2xs'
+                : 'bg-surface text-mut border border-line hover:border-ink hover:text-ink');
+        const countEl = badge.querySelector('.map-kab-count');
+        if (countEl) {
+            countEl.className = 'map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ' +
+                (active ? 'bg-white/20 text-white' : 'bg-ink/10 text-ink');
+        }
+    });
+
+    renderKedaruratanMapMarkers();
+}
+
+function filterMapByStatus(status) {
+    mapActiveStatus = status || 'darurat';
+    document.querySelectorAll('.spot-map-status-btn').forEach(btn => {
+        const active = btn.dataset.mapStatus === mapActiveStatus;
+        btn.className = 'spot-map-status-btn px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 whitespace-nowrap ' +
+            (active
+                ? 'bg-acc text-white border border-acc shadow-2xs'
+                : 'bg-surface text-mut border border-line hover:border-ink hover:text-ink');
+    });
+
+    renderKedaruratanMapMarkers();
+}
+
+function spotMatchesMapStatus(spot, statusMode) {
+    const st = String(spot.ml_status || 'normal').toLowerCase();
+    if (statusMode === 'darurat') return st === 'siaga';
+    if (statusMode === 'siaga_waspada') return st === 'siaga' || st === 'waspada';
+    return true;
+}
+
+function updateMapKabCounts(statusSpots) {
+    document.querySelectorAll('.spot-map-kab-badge').forEach(badge => {
+        const kab = badge.dataset.mapKab || 'SEMUA';
+        const countEl = badge.querySelector('.map-kab-count');
+        if (!countEl) return;
+        const count = kab === 'SEMUA'
+            ? statusSpots.length
+            : statusSpots.filter(s => isWilayahMatch(s.kab || s.wilayah_grup, kab)).length;
+        countEl.textContent = count;
+    });
+}
+
+function initOrUpdateKedaruratanMap() {
+    const mapEl = document.getElementById('kedaruratanMap');
+    const loadingEl = document.getElementById('kedaruratanMapLoading');
+    if (!mapEl) return;
+
+    if (typeof L === 'undefined') {
+        if (loadingEl) {
+            loadingEl.classList.remove('hidden');
+            loadingEl.innerHTML = '<span class="text-acc font-bold">Pustaka peta (Leaflet) tidak tersedia saat offline.</span>';
+        }
+        return;
+    }
+
+    if (!kedaruratanMap) {
+        kedaruratanMap = L.map(mapEl, {
+            center: [-6.2088, 106.8456],
+            zoom: 11,
+            zoomControl: true,
+            scrollWheelZoom: true,
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors',
+        }).addTo(kedaruratanMap);
+
+        kedaruratanLayerGroup = L.layerGroup().addTo(kedaruratanMap);
+    }
+
+    if (SIPEKA_ALL_SPOTS.length <= 50) {
+        if (loadingEl) loadingEl.classList.remove('hidden');
+        ensureAllSpotsLoaded().then(() => {
+            if (loadingEl) loadingEl.classList.add('hidden');
+            renderKedaruratanMapMarkers();
+        });
+    } else {
+        if (loadingEl) loadingEl.classList.add('hidden');
+        renderKedaruratanMapMarkers();
+    }
+}
+
+function buildMapPopupHtml(spot) {
+    const status = String(spot.ml_status || 'normal').toLowerCase();
+    const statusLabel = status === 'siaga' ? 'Siaga Lonjakan' : (status === 'waspada' ? 'Waspada' : 'Normal');
+    const badgeCls = status === 'siaga'
+        ? 'bg-acc/15 text-acc border-acc/25'
+        : (status === 'waspada' ? 'bg-amber-500/15 text-amber-600 border-amber-500/25' : 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20');
+    const predM3 = Number(spot.ml_prediksi_m3 ?? 1.1);
+    const truk = Number(spot.ml_truk ?? Math.max(1, Math.ceil(predM3 / 16)));
+    const koordInfo = cleanKoordMeta(spot.nama_koordinator);
+
+    return `
+        <div class="p-2 min-w-[230px] max-w-[270px] space-y-2.5 text-ink">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold text-mut px-2 py-0.5 rounded-md bg-surface border border-line font-mono">#${spot.id_spot}</span>
+                <span class="inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeCls}">${statusLabel}</span>
+            </div>
+            <div>
+                <div class="font-head font-extrabold text-sm leading-snug text-ink">${escapeHtmlAttr(spot.lps)}</div>
+                <div class="text-[11px] text-mut mt-0.5">${escapeHtmlAttr(spot.kel || spot.kec || '-')}, ${escapeHtmlAttr(spot.kab || spot.wilayah_grup)}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-surface border border-line text-xs">
+                <div>
+                    <span class="text-[10px] text-mut block">Prediksi</span>
+                    <strong class="font-extrabold text-ink num">${predM3} m³</strong>
+                </div>
+                <div>
+                    <span class="text-[10px] text-mut block">Armada</span>
+                    <strong class="font-extrabold text-ink num">${truk} unit</strong>
+                </div>
+            </div>
+            <button type="button"
+                onclick="triggerCekSpot(this)"
+                data-name="${escapeHtmlAttr(spot.lps)}"
+                data-status-label="${statusLabel}"
+                data-status-kedaruratan="${status}"
+                data-volume="${predM3}"
+                data-truk="${truk}"
+                data-lat="${spot.lat ?? ''}"
+                data-lng="${spot.lng ?? ''}"
+                data-koord="${escapeHtmlAttr(koordInfo.raw)}"
+                class="w-full py-1.5 px-3 rounded-xl bg-acc hover:bg-acc/90 text-white font-bold text-xs transition text-center">
+                Detail Lengkap
+            </button>
+        </div>
+    `;
+}
+
+function renderKedaruratanMapMarkers() {
+    if (!kedaruratanMap || !kedaruratanLayerGroup) return;
+
+    kedaruratanLayerGroup.clearLayers();
+
+    const validSpots = SIPEKA_ALL_SPOTS.filter(s => {
+        const lat = Number(s.lat);
+        const lng = Number(s.lng);
+        return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
+    });
+
+    const statusMatched = validSpots.filter(s => spotMatchesMapStatus(s, mapActiveStatus));
+    updateMapKabCounts(statusMatched);
+
+    const visibleSpots = statusMatched.filter(s => isWilayahMatch(s.kab || s.wilayah_grup, mapActiveKab));
+
+    const countEl = document.getElementById('mapSpotsCount');
+    if (countEl) countEl.textContent = visibleSpots.length;
+
+    const emptyEl = document.getElementById('kedaruratanMapEmpty');
+    if (emptyEl) emptyEl.classList.toggle('hidden', visibleSpots.length > 0);
+
+    if (visibleSpots.length === 0) return;
+
+    const latLngs = [];
+    // Urutkan rendering agar titik Siaga (merah) berada di lapisan paling atas
+    const orderedSpots = [...visibleSpots].sort((a, b) => {
+        const rank = s => (s.ml_status === 'siaga' ? 2 : (s.ml_status === 'waspada' ? 1 : 0));
+        return rank(a) - rank(b);
+    });
+
+    orderedSpots.forEach(spot => {
+        const lat = Number(spot.lat);
+        const lng = Number(spot.lng);
+        const st = String(spot.ml_status || 'normal').toLowerCase();
+        const color = st === 'siaga' ? '#DC2626' : (st === 'waspada' ? '#EAB308' : '#16A34A');
+        const strokeColor = st === 'waspada' ? '#713F12' : '#FFFFFF';
+        const radius = st === 'siaga' ? 9 : (st === 'waspada' ? 6.5 : 5.5);
+
+        const marker = L.circleMarker([lat, lng], {
+            radius,
+            color: strokeColor,
+            weight: st === 'siaga' ? 2.2 : 1.5,
+            fillColor: color,
+            fillOpacity: st === 'siaga' ? 0.95 : 0.85,
+        });
+
+        marker.bindTooltip(`${spot.lps} (${Number(spot.ml_prediksi_m3 ?? 1.1)} m³)`, {
+            direction: 'top',
+            offset: [0, -6],
+        });
+        marker.bindPopup(buildMapPopupHtml(spot));
+        marker.addTo(kedaruratanLayerGroup);
+        latLngs.push([lat, lng]);
+    });
+
+    if (latLngs.length > 0) {
+        kedaruratanMap.fitBounds(L.latLngBounds(latLngs), {
+            padding: [36, 36],
+            maxZoom: 14,
+            animate: true,
+        });
+    }
+}
+
+function resetKedaruratanMapView() {
+    if (!kedaruratanMap) return;
+    const layers = kedaruratanLayerGroup ? kedaruratanLayerGroup.getLayers() : [];
+    if (layers.length > 0) {
+        const bounds = L.latLngBounds(layers.map(l => l.getLatLng()));
+        kedaruratanMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 14, animate: true });
+    } else {
+        kedaruratanMap.setView([-6.2088, 106.8456], 11, { animate: true });
+    }
 }
 
 function cekKedaruratanModal(nama, statusLabel, statusKedaruratan, volume, truk, lat, lng, koord = '') {
@@ -2979,6 +3228,10 @@ window.filterByWilayah = filterByWilayah;
 window.filterSpotCards = filterSpotCards;
 window.loadMoreSpots = loadMoreSpots;
 window.loadAllSpots = loadAllSpots;
+window.switchSpotTab = switchSpotTab;
+window.filterMapByKabupaten = filterMapByKabupaten;
+window.filterMapByStatus = filterMapByStatus;
+window.resetKedaruratanMapView = resetKedaruratanMapView;
 window.drawR = drawR;
 window.drawP = drawP;
 window.go = go;

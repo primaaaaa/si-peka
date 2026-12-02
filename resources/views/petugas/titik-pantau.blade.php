@@ -15,13 +15,28 @@
             </p>
         </div>
 
-        <!-- Tombol Tambah Titik yang Ingin Diprediksi -->
-        <button type="button" onclick="openModal('modalTambahPantau')" class="px-4 py-2.5 rounded-2xl bg-acc hover:bg-acc/90 text-white font-bold text-xs sm:text-sm shadow-md shadow-acc/20 flex items-center gap-2 transition active:scale-95 shrink-0">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
-            Tambah Titik Pantau
-        </button>
+        <!-- Tab Switcher & Tombol Tambah Titik -->
+        <div class="flex flex-wrap items-center gap-3 shrink-0 self-start md:self-auto">
+            <div class="inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-panel border border-line select-none shadow-subtle" role="tablist" aria-label="Mode tampilan titik kedaruratan">
+                <button type="button" onclick="switchSpotTab('list')" role="tab" aria-selected="true" class="spot-tab-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200 whitespace-nowrap active:scale-95 bg-acc text-white shadow-md shadow-acc/25" data-spot-tab="list">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                    <span>Daftar Titik</span>
+                </button>
+                <button type="button" onclick="switchSpotTab('map')" role="tab" aria-selected="false" class="spot-tab-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200 whitespace-nowrap active:scale-95 bg-surface/70 text-mut border border-line/60 hover:bg-surface hover:text-ink hover:border-line" data-spot-tab="map">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                    <span>Peta Kedaruratan</span>
+                </button>
+            </div>
+
+            <button type="button" onclick="openModal('modalTambahPantau')" class="px-4 py-2.5 rounded-2xl bg-acc hover:bg-acc/90 text-white font-bold text-xs sm:text-sm shadow-md shadow-acc/20 flex items-center gap-2 transition active:scale-95 shrink-0">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+                Tambah Titik Pantau
+            </button>
+        </div>
     </div>
 
+    <!-- TAB 1: DAFTAR TITIK PANTAU -->
+    <div id="spotTabList" class="space-y-6">
     <!-- Filter & Pencarian Titik Lokasi (Rapih, Bersih, Tanpa Scrollbar Geser) -->
     <div class="p-4 sm:p-5 rounded-3xl bg-panel border border-line shadow-subtle space-y-3.5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -171,6 +186,108 @@
             </button>
         </div>
     </div>
+    </div>
+
+    <!-- TAB 2: PETA KEDARURATAN -->
+    <div id="spotTabMap" class="hidden space-y-5">
+        <!-- Panel Filter Peta Kedaruratan & Filter Badges Kabupaten -->
+        <div class="p-4 sm:p-5 rounded-3xl bg-panel border border-line shadow-subtle space-y-3.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2 select-none">
+                    <span class="text-xs font-bold text-mut mr-1">Filter Status Peta:</span>
+                    <button type="button" onclick="filterMapByStatus('darurat')" class="spot-map-status-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-acc text-white border border-acc shadow-2xs transition active:scale-95 whitespace-nowrap" data-map-status="darurat">
+                        Darurat (Siaga)
+                    </button>
+                    <button type="button" onclick="filterMapByStatus('siaga_waspada')" class="spot-map-status-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-status="siaga_waspada">
+                        Siaga &amp; Waspada
+                    </button>
+                    <button type="button" onclick="filterMapByStatus('semua')" class="spot-map-status-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-status="semua">
+                        Semua Titik
+                    </button>
+                </div>
+
+                <div class="text-xs text-mut font-medium flex items-center gap-2 self-start sm:self-auto">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border border-line">
+                        <span class="w-2 h-2 rounded-full bg-[#DC2626]"></span>
+                        <span>Menampilkan <strong class="text-ink font-bold" id="mapSpotsCount">0</strong> titik</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Filter Badges Berdasarkan Kabupaten / Kota Administrasi -->
+            <div class="pt-3 border-t border-line/60 flex flex-wrap items-center gap-2 select-none">
+                <span class="text-xs font-bold text-mut mr-1">Filter Kabupaten:</span>
+                <button type="button" onclick="filterMapByKabupaten('SEMUA')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-acc text-white border border-acc shadow-2xs transition active:scale-95 whitespace-nowrap" data-map-kab="SEMUA">
+                    <span>Semua Kabupaten</span>
+                    <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 text-white">-</span>
+                </button>
+                <button type="button" onclick="filterMapByKabupaten('JAKARTA PUSAT')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA PUSAT">
+                    <span>Jakarta Pusat</span>
+                    <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                </button>
+                <button type="button" onclick="filterMapByKabupaten('JAKARTA UTARA')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA UTARA">
+                    <span>Jakarta Utara</span>
+                    <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                </button>
+                <button type="button" onclick="filterMapByKabupaten('JAKARTA BARAT')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA BARAT">
+                    <span>Jakarta Barat</span>
+                    <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                </button>
+                <button type="button" onclick="filterMapByKabupaten('JAKARTA SELATAN')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA SELATAN">
+                    <span>Jakarta Selatan</span>
+                    <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                </button>
+                <button type="button" onclick="filterMapByKabupaten('JAKARTA TIMUR')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA TIMUR">
+                    <span>Jakarta Timur</span>
+                    <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Kontainer Peta GIS Leaflet -->
+        <div class="rounded-3xl bg-panel border border-line overflow-hidden shadow-subtle">
+            <div class="kedaruratan-map-wrap relative">
+                <div id="kedaruratanMap" class="w-full h-[460px] sm:h-[560px] bg-surface" aria-label="Peta sebaran titik kedaruratan sampah DKI Jakarta"></div>
+
+                <!-- Overlay Loading Peta -->
+                <div id="kedaruratanMapLoading" class="hidden absolute inset-0 z-[500] bg-panel/80 backdrop-blur-xs flex flex-col items-center justify-center gap-3 text-xs sm:text-sm text-mut font-semibold">
+                    <svg class="w-7 h-7 animate-spin text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    <span>Memuat koordinat titik kedaruratan...</span>
+                </div>
+
+                <!-- Overlay Jika Filter Menghasilkan 0 Titik -->
+                <div id="kedaruratanMapEmpty" class="hidden absolute inset-0 z-[450] bg-panel/75 backdrop-blur-xs flex flex-col items-center justify-center gap-2 p-6 text-center pointer-events-none">
+                    <span class="text-sm font-bold text-ink">Tidak ada titik yang sesuai filter pada peta</span>
+                    <span class="text-xs text-mut">Ubah pilihan kabupaten atau perluas filter status kedaruratan.</span>
+                </div>
+            </div>
+
+            <!-- Footer Legenda & Kontrol Peta -->
+            <div class="px-4 sm:px-6 py-3.5 border-t border-line bg-surface/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex flex-wrap items-center gap-4">
+                    <span class="inline-flex items-center gap-1.5 font-semibold text-ink">
+                        <span class="w-3 h-3 rounded-full bg-[#DC2626] ring-2 ring-[#DC2626]/30 shrink-0"></span>
+                        <span>Siaga Lonjakan (Darurat ≥ 2,2 m³)</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 font-medium text-mut">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#EAB308] shrink-0"></span>
+                        <span>Waspada (1,5 – 2,19 m³)</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 font-medium text-mut">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#16A34A] shrink-0"></span>
+                        <span>Normal (&lt; 1,5 m³)</span>
+                    </span>
+                </div>
+
+                <button type="button" onclick="resetKedaruratanMapView()" class="px-3 py-1.5 rounded-xl bg-panel border border-line hover:border-acc text-xs font-bold text-ink hover:text-acc transition active:scale-95">
+                    Reset Zoom DKI
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- Modal Tambah Titik Pantau -->
     <x-modal id="modalTambahPantau" title="Tambah Titik Lokasi untuk Diprediksi">
@@ -178,7 +295,7 @@
             <div>
                 <label for="tambah_spot_id" class="block text-xs font-bold text-ink mb-1.5">Pilih Lokasi Aliran Sungai / LPS</label>
                 <select id="tambah_spot_id" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
-                    <option value="">-- Pilih dari database master titik (974 titik) --</option>
+                    <option value="">-- Pilih dari database master titik ({{ $totalSpots }} titik) --</option>
                 </select>
             </div>
 
