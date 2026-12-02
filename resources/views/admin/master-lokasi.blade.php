@@ -164,13 +164,15 @@
                 <x-input label="Kelurahan" id="ml_kel" required placeholder="Contoh: Cideng"></x-input>
                 <x-input label="Status Lahan" id="ml_status_lahan" type="select">
                     <option value="Pemda">Aset Pemda</option>
-                    <option value="Swasta / Jalur Hijau">Swasta / Jalur Hijau</option>
+                    <option value="Pengembang">Pengembang / Swasta</option>
                 </x-input>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <x-input label="Luas Lahan (m²)" id="ml_luas" type="number" placeholder="Contoh: 500"></x-input>
                 <x-input label="Alat Berat Standby" id="ml_alat_berat" type="select">
                     <option value="Tidak">Tidak Ada</option>
+                    <option value="Ya">Ya (Standby di Lokasi)</option>
+                    <option value="Tidak Diketahui">Tidak Diketahui</option>
                     <option value="Excavator Mini">Excavator Mini</option>
                     <option value="Excavator Long Arm">Excavator Long Arm</option>
                     <option value="Ponton Ampibi">Ponton Ampibi</option>
@@ -211,20 +213,26 @@
                 <x-input label="Kelurahan" id="edit_ml_kel" required></x-input>
                 <x-input label="Status Lahan" id="edit_ml_status_lahan" type="select">
                     <option value="Pemda">Aset Pemda</option>
-                    <option value="Swasta / Jalur Hijau">Swasta / Jalur Hijau</option>
+                    <option value="Pengembang">Pengembang / Swasta</option>
                 </x-input>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <x-input label="Luas Lahan (m²)" id="edit_ml_luas" type="number"></x-input>
                 <x-input label="Alat Berat Standby" id="edit_ml_alat_berat" type="select">
                     <option value="Tidak">Tidak Ada</option>
+                    <option value="Ya">Ya (Standby di Lokasi)</option>
+                    <option value="Tidak Diketahui">Tidak Diketahui</option>
                     <option value="Excavator Mini">Excavator Mini</option>
                     <option value="Excavator Long Arm">Excavator Long Arm</option>
                     <option value="Ponton Ampibi">Ponton Ampibi</option>
                 </x-input>
-                <x-input label="Jenis Armada Truk" id="edit_ml_truk"></x-input>
+                <x-input label="Akses Armada Truk" id="edit_ml_truk" type="select">
+                    <option value="Ya">Ya (Masuk Truk)</option>
+                    <option value="Tidak">Tidak</option>
+                    <option value="Tidak Diketahui">Tidak Diketahui</option>
+                </x-input>
             </div>
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <x-input label="Nama Koordinator" id="edit_ml_koord"></x-input>
                 <x-input label="Latitude" id="edit_ml_lat"></x-input>
                 <x-input label="Longitude" id="edit_ml_lng"></x-input>

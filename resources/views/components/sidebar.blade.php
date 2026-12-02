@@ -2,16 +2,10 @@
 <aside class="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col justify-between p-5 border-r border-line z-30 select-none shadow-sm glass-sidebar">
     <div>
         <!-- Logo & Brand Header -->
-        <div class="flex items-center justify-between mb-6 pb-4 border-b border-line">
-            <div class="flex items-center gap-3">
-                <img src="{{ asset('img/logo-sipeka.png') }}" alt="SiPeka Logo" class="logo-sipeka w-10 h-10 rounded-2xl object-contain shrink-0">
-                <div>
-                    <div class="font-head font-extrabold text-xl tracking-tight leading-none text-ink">
-                        SiPeka
-                    </div>
-                    <div class="text-[11px] text-mut mt-1 font-medium">UPK Badan Air Jakarta</div>
-                </div>
-            </div>
+        <div class="mb-5 pb-4 border-b border-line">
+            <a href="#ringkasan" onclick="go('ringkasan'); return false;" class="brand-lockup-card group flex items-center justify-center w-full px-3.5 py-2.5 rounded-2xl bg-white/95 border border-line/80 shadow-2xs transition-all duration-200 hover:border-acc/40 hover:shadow-md" title="SiPeka — UPK Badan Air Jakarta">
+                <img src="{{ asset('img/logo-sipeka-full.png') }}?v={{ file_exists(public_path('img/logo-sipeka-full.png')) ? filemtime(public_path('img/logo-sipeka-full.png')) : time() }}" alt="SiPeka UPK Badan Air Jakarta" class="logo-sipeka w-full max-w-[196px] h-auto object-contain select-none">
+            </a>
         </div>
 
         <!-- Role Selector Card (Petugas / Admin) -->

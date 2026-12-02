@@ -38,7 +38,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-acc animate-pulse"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-acc shadow-xs shrink-0"></span>
                         <h2 class="font-head font-extrabold text-lg sm:text-xl text-ink tracking-tight" id="predChartTitle">
                             Grafik Tren Proyeksi Volume Sampah
                         </h2>

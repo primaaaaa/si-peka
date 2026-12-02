@@ -10,7 +10,6 @@ let currentTimeframe = 'daily'; // 'daily' (7 hari), 'weekly' (4 pekan), 'monthl
 let selR = 'Semua';
 let selM = 'Pusat';
 let fastApiOnline = false;
-const FASTAPI_BASE_URL = 'http://127.0.0.1:8000';
 function resolveSipekaConfig() {
     const dataEl = document.getElementById('sipeka-ml-data');
     if (dataEl && dataEl.textContent) {
@@ -1111,7 +1110,7 @@ let spotsLoadPromise = null;
 const spotQueryCache = new Map();
 const SPOT_PAGE_STEP = 24;
 let spotLoadedCount = Array.isArray(SIPEKA_ML_CFG.spots) ? SIPEKA_ML_CFG.spots.length : 12;
-let spotTotalAvailable = Number(SIPEKA_ML_CFG.totalSpots || 963);
+let spotTotalAvailable = Number(SIPEKA_ML_CFG.totalSpots || 974);
 let spotActiveWilayah = 'SEMUA';
 let spotSearchQuery = '';
 let spotIsFetching = false;
@@ -1856,7 +1855,7 @@ async function handleTambahTitikPantau(e) {
         lps: spotName,
         kab: wil,
         kec: kec,
-        kel: kec,
+        kel: spotObj.kel || kec,
         nama_koordinator: rawKoord,
         lat: lat,
         lng: lng,
@@ -1866,6 +1865,11 @@ async function handleTambahTitikPantau(e) {
         ml_beban_persen: bebanPersen,
     };
 
+    if (SIPEKA_ALL_SPOTS.length > 0 && !SIPEKA_ALL_SPOTS.some(s => String(s.id_spot) === String(id))) {
+        SIPEKA_ALL_SPOTS.unshift(newSpotObj);
+    }
+
+    const grid = document.getElementById('spotCardsGrid');
     if (grid) {
         grid.insertAdjacentHTML('afterbegin', buildSpotCardHtml(newSpotObj));
         spotLoadedCount++;
@@ -1885,48 +1889,59 @@ function getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 }
 
+function getLaporanBadgeHtml(status) {
+    const st = String(status || 'Pending');
+    const stLower = st.toLowerCase();
+    const cls = stLower === 'siaga'
+        ? 'bg-acc/12 text-acc border-acc/25 shadow-xs'
+        : (stLower === 'pending' ? 'bg-blue-500/15 text-blue-600 border-blue-500/25' : 'bg-emerald-500/15 text-emerald-700 border-emerald-500/25');
+    return `<span class="inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${cls}">${escapeHtmlAttr(st)}</span>`;
+}
+
 // --- Interactive: Laporan Lapangan Petugas (FR03 & FR04) ---
 let nextLaporanId = 200;
 
 function handleSimpanLaporan(e) {
     e.preventDefault();
-    const titik = document.getElementById('lap_titik').value;
+    const selectTitik = document.getElementById('lap_titik');
+    const selectedOpt = selectTitik?.options[selectTitik.selectedIndex];
+    const titik = selectTitik?.value || '';
+    const idSpot = selectedOpt?.dataset?.id ? Number(selectedOpt.dataset.id) : null;
+    const wilayah = selectedOpt?.dataset?.wil || 'DKI Jakarta';
     const tonase = document.getElementById('lap_tonase').value;
     const ritase = document.getElementById('lap_ritase').value;
     const petugas = document.getElementById('lap_petugas').value;
+    const kondisi = document.getElementById('lap_kondisi')?.value || 'Normal';
     const catatan = document.getElementById('lap_catatan')?.value || 'Observasi rutin badan air';
 
     const id = ++nextLaporanId;
     const nowStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
     const tbody = document.getElementById('tbodyLaporanPetugas');
+    let newRow = null;
     if (tbody) {
-        const newRow = document.createElement('tr');
+        newRow = document.createElement('tr');
         newRow.className = 'row-hover border-b border-line last:border-0 bg-acc/[0.08] transition-all';
         newRow.id = `row-laporan-${id}`;
         newRow.innerHTML = `
             <td class="py-3 px-3">
-                <div class="font-bold text-ink line-clamp-1 text-xs sm:text-sm">${titik}</div>
-                <div class="text-[11px] text-mut">${nowStr} · Terkirim Baru</div>
+                <div class="font-bold text-ink line-clamp-1 text-xs sm:text-sm">${escapeHtmlAttr(titik)}</div>
+                <div class="text-[11px] text-mut">${escapeHtmlAttr(nowStr)} · ${escapeHtmlAttr(wilayah)}</div>
             </td>
-            <td class="py-3 px-2 text-xs text-ink font-medium hidden sm:table-cell whitespace-nowrap">${petugas}</td>
+            <td class="py-3 px-2 text-xs text-ink font-medium hidden sm:table-cell whitespace-nowrap">${escapeHtmlAttr(petugas)}</td>
             <td class="py-3 px-2 whitespace-nowrap text-right sm:text-left">
-                <div class="font-extrabold text-ink num text-xs sm:text-sm">${tonase} ton</div>
-                <div class="text-[11px] text-mut num font-medium">${ritase} rit</div>
+                <div class="font-extrabold text-ink num text-xs sm:text-sm">${escapeHtmlAttr(tonase)} ton</div>
+                <div class="text-[11px] text-mut num font-medium">${escapeHtmlAttr(ritase)} rit</div>
             </td>
-            <td class="py-3 px-2 whitespace-nowrap">
-                <span class="inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-blue-500/15 text-blue-600 border-blue-500/20">
-                    Pending
-                </span>
-            </td>
+            <td class="py-3 px-2 whitespace-nowrap">${getLaporanBadgeHtml('Pending')}</td>
             <td class="py-3 px-2 text-right whitespace-nowrap">
                 <button type="button"
                     onclick="triggerEditLaporan(this)"
                     data-id="${id}"
-                    data-titik="${titik.replace(/"/g, '&quot;')}"
-                    data-tonase="${tonase}"
-                    data-ritase="${ritase}"
-                    data-catatan="${catatan.replace(/"/g, '&quot;')}"
+                    data-titik="${escapeHtmlAttr(titik)}"
+                    data-tonase="${escapeHtmlAttr(tonase)}"
+                    data-ritase="${escapeHtmlAttr(ritase)}"
+                    data-catatan="${escapeHtmlAttr(catatan)}"
                     class="px-2.5 py-1 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs">
                     Edit
                 </button>
@@ -1945,33 +1960,93 @@ function handleSimpanLaporan(e) {
             const cur = parseInt(countEl.textContent) || 0;
             countEl.textContent = (cur + 1) + ' laporan';
         }
+    }
 
-        // Asynchronous persistence to MySQL Database
-        fetch('/laporan', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken(),
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({
-                spot_name: titik,
-                volume_ton: tonase,
-                ritase: ritase,
-                petugas: petugas,
-                catatan: catatan
-            })
-        }).then(r => r.json()).then(res => {
-            if (res && res.data && res.data.id) {
-                const realId = res.data.id;
+    // Sinkronisasi langsung ke tabel Admin (Data Laporan) tanpa reload
+    const tbodyAdmin = document.getElementById('tbodyAdminLaporan');
+    let newAdminRow = null;
+    if (tbodyAdmin) {
+        newAdminRow = document.createElement('tr');
+        newAdminRow.className = 'admin-rep-row row-hover border-b border-line last:border-0 bg-acc/[0.06] transition-all';
+        newAdminRow.id = `admin-rep-row-${id}`;
+        newAdminRow.dataset.search = `${titik.toLowerCase()} ${petugas.toLowerCase()} ${wilayah.toLowerCase()}`;
+        newAdminRow.dataset.status = 'pending';
+        newAdminRow.innerHTML = `
+            <td class="p-4 font-mono text-xs text-mut font-bold">#LAP-${id}</td>
+            <td class="p-4">
+                <div class="font-bold text-ink">${escapeHtmlAttr(titik)}</div>
+                <div class="text-[11px] text-mut">${escapeHtmlAttr(nowStr)} · ${escapeHtmlAttr(wilayah)}</div>
+            </td>
+            <td class="p-4 text-xs text-ink font-semibold">${escapeHtmlAttr(petugas)}</td>
+            <td class="p-4 text-right font-extrabold text-ink num">${escapeHtmlAttr(tonase)} ton</td>
+            <td class="p-4 text-right num text-mut font-semibold">${escapeHtmlAttr(ritase)} rit</td>
+            <td class="p-4">${getLaporanBadgeHtml('Pending')}</td>
+            <td class="p-4 text-right whitespace-nowrap">
+                <button type="button" onclick="adminVerifikasiLaporan('${id}')" class="px-3 py-1.5 text-xs rounded-xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 hover:bg-emerald-600 hover:text-white font-bold transition active:scale-95 shadow-2xs mr-1.5">
+                    Verifikasi
+                </button>
+                <button type="button"
+                    onclick="triggerAdminEditLaporan(this)"
+                    data-id="${id}"
+                    data-spot="${escapeHtmlAttr(titik)}"
+                    data-tonase="${escapeHtmlAttr(tonase)}"
+                    data-ritase="${escapeHtmlAttr(ritase)}"
+                    data-status="Pending"
+                    data-catatan="${escapeHtmlAttr(catatan)}"
+                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs mr-1.5">
+                    Koreksi
+                </button>
+                <button type="button"
+                    onclick="adminHapusLaporan('${id}')"
+                    class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
+                    Hapus
+                </button>
+            </td>
+        `;
+        tbodyAdmin.prepend(newAdminRow);
+        setTimeout(() => newAdminRow.classList.remove('bg-acc/[0.06]'), 400);
+    }
+
+    // Asynchronous persistence to MySQL Database
+    fetch('/laporan', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+            id_spot: idSpot,
+            spot_name: titik,
+            wilayah: wilayah,
+            volume_ton: tonase,
+            ritase: ritase,
+            petugas: petugas,
+            kondisi: kondisi,
+            catatan: catatan
+        })
+    }).then(r => r.json()).then(res => {
+        if (res && res.data && res.data.id) {
+            const realId = res.data.id;
+            if (newRow) {
                 newRow.id = `row-laporan-${realId}`;
                 const editBtn = newRow.querySelector('button[onclick*="triggerEditLaporan"]');
                 if (editBtn) editBtn.dataset.id = realId;
                 const delBtn = newRow.querySelector('button[onclick*="hapusLaporanPetugas"]');
                 if (delBtn) delBtn.setAttribute('onclick', `hapusLaporanPetugas(${realId})`);
             }
-        }).catch(() => {});
-    }
+            if (newAdminRow) {
+                newAdminRow.id = `admin-rep-row-${realId}`;
+                if (newAdminRow.children[0]) newAdminRow.children[0].textContent = `#LAP-${realId}`;
+                const verifBtn = newAdminRow.querySelector('button[onclick*="adminVerifikasiLaporan"]');
+                if (verifBtn) verifBtn.setAttribute('onclick', `adminVerifikasiLaporan('${realId}')`);
+                const editAdmBtn = newAdminRow.querySelector('button[onclick*="triggerAdminEditLaporan"]');
+                if (editAdmBtn) editAdmBtn.dataset.id = realId;
+                const delAdmBtn = newAdminRow.querySelector('button[onclick*="adminHapusLaporan"]');
+                if (delAdmBtn) delAdmBtn.setAttribute('onclick', `adminHapusLaporan('${realId}')`);
+            }
+        }
+    }).catch(() => {});
 
     e.target.reset();
     showToast('Laporan observasi berhasil dikirim dan tersimpan!', 'check');
@@ -1991,6 +2066,9 @@ function hapusLaporanPetugas(id) {
                 countEl.textContent = Math.max(0, cur - 1) + ' laporan';
             }
         }, 350);
+
+        const adminRow = document.getElementById(`admin-rep-row-${id}`);
+        if (adminRow) adminRow.remove();
 
         // Delete from database
         fetch(`/laporan/${id}`, {
@@ -2029,8 +2107,8 @@ function handleUpdateLaporan(e) {
     if (row) {
         if (row.children[2]) {
             row.children[2].innerHTML = `
-                <div class="font-extrabold text-ink num text-xs sm:text-sm">${tonase} ton</div>
-                <div class="text-[11px] text-mut num font-medium">${ritase} rit</div>
+                <div class="font-extrabold text-ink num text-xs sm:text-sm">${escapeHtmlAttr(tonase)} ton</div>
+                <div class="text-[11px] text-mut num font-medium">${escapeHtmlAttr(ritase)} rit</div>
             `;
         }
 
@@ -2044,22 +2122,35 @@ function handleUpdateLaporan(e) {
 
         row.classList.add('bg-acc/15', 'transition-all');
         setTimeout(() => row.classList.remove('bg-acc/15'), 400);
-
-        // Persist update to database
-        fetch(`/laporan/${id}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken(),
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({
-                volume_ton: tonase,
-                ritase: ritase,
-                catatan: catatan
-            })
-        }).catch(() => {});
     }
+
+    // Sinkronkan juga ke tabel Admin jika ada
+    const adminRow = document.getElementById(`admin-rep-row-${id}`);
+    if (adminRow) {
+        if (adminRow.children[3]) adminRow.children[3].textContent = `${tonase} ton`;
+        if (adminRow.children[4]) adminRow.children[4].textContent = `${ritase} rit`;
+        const admBtn = adminRow.querySelector('button[onclick*="triggerAdminEditLaporan"]');
+        if (admBtn) {
+            admBtn.dataset.tonase = tonase;
+            admBtn.dataset.ritase = ritase;
+            admBtn.dataset.catatan = catatan;
+        }
+    }
+
+    // Persist update to database
+    fetch(`/laporan/${id}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+            volume_ton: tonase,
+            ritase: ritase,
+            catatan: catatan
+        })
+    }).catch(() => {});
 
     closeModal('modalEditLaporan');
     showToast(`Laporan #${id} berhasil diperbarui!`, 'check');
@@ -2447,9 +2538,10 @@ function handleAdminTambahLokasi(e) {
     const wil = document.getElementById('ml_wilayah')?.value || 'KOTA ADM. JAKARTA PUSAT';
     const kec = document.getElementById('ml_kec')?.value.trim() || 'Gambir';
     const kel = document.getElementById('ml_kel')?.value.trim() || 'Cideng';
-    const statusLahan = document.getElementById('ml_status_lahan')?.value || 'Pemda';
+    const rawStatus = document.getElementById('ml_status_lahan')?.value || 'Pemda';
+    const statusLahan = rawStatus === 'Pemda' ? 'Pemda' : 'Pengembang';
     const luas = document.getElementById('ml_luas')?.value || '350';
-    const alat = document.getElementById('ml_alat_berat')?.value || 'Tidak Ada';
+    const alat = document.getElementById('ml_alat_berat')?.value || 'Tidak';
     const koord = document.getElementById('ml_koord')?.value.trim() || 'Tim UPK BA';
     const lat = document.getElementById('ml_lat')?.value.trim() || '-6.1854';
     const lng = document.getElementById('ml_lng')?.value.trim() || '106.8361';
@@ -2459,6 +2551,29 @@ function handleAdminTambahLokasi(e) {
 
     insertAdminSpotRow(spotObj, true);
     saveLocalAddedSpot(spotObj);
+
+    const newAllSpot = {
+        id_spot: id,
+        lps: nama,
+        wilayah_grup: wil,
+        kab: wil,
+        kec: kec,
+        kel: kel,
+        status_lahan: statusLahan,
+        luas_lahan: parseInt(luas) || 0,
+        alat_berat: alat,
+        truk: 'Tidak Diketahui',
+        nama_koordinator: koord,
+        lat: parseFloat(lat) || -6.2088,
+        lng: parseFloat(lng) || 106.8361,
+        ml_prediksi_m3: 1.1,
+        ml_status: 'normal',
+        ml_truk: 1,
+        ml_beban_persen: 28,
+    };
+    if (SIPEKA_ALL_SPOTS.length > 0) {
+        SIPEKA_ALL_SPOTS.unshift(newAllSpot);
+    }
 
     // Persist to MySQL database
     fetch('/admin/spots', {
@@ -2481,15 +2596,25 @@ function handleAdminTambahLokasi(e) {
             lat: parseFloat(lat) || -6.2088,
             lng: parseFloat(lng) || 106.8361
         })
-    }).then(r => r.json()).then(res => {
+    }).then(async r => {
+        if (!r.ok) return null;
+        return r.json();
+    }).then(res => {
         if (res && res.data && res.data.id_spot) {
             const realId = res.data.id_spot;
+            newAllSpot.id_spot = realId;
             if (realId !== id) {
                 const oldRow = document.getElementById(`admin-row-spot-${id}`);
                 if (oldRow) {
                     oldRow.id = `admin-row-spot-${realId}`;
                     if (oldRow.children[0]) oldRow.children[0].textContent = '#' + realId;
+                    const editBtn = oldRow.querySelector('button[onclick*="triggerEditSpot"]');
+                    if (editBtn) editBtn.dataset.id = realId;
+                    const delBtn = oldRow.querySelector('button[onclick*="triggerHapusSpot"]');
+                    if (delBtn) delBtn.dataset.id = realId;
                 }
+                const list = getLocalAddedSpots().map(s => String(s.id) === String(id) ? { ...s, id: realId } : s);
+                localStorage.setItem(STORAGE_ADDED_SPOTS_KEY, JSON.stringify(list));
             }
         }
     }).catch(() => {});
@@ -2502,7 +2627,7 @@ function handleAdminTambahLokasi(e) {
         totalEl.textContent = (974 + added.length - deleted.length) + ' titik';
     }
 
-    // Synchronize into Titik Pantau selection dropdown
+    // Synchronize into Titik Pantau & Laporan dropdowns
     const select = document.getElementById('tambah_spot_id');
     if (select) {
         const opt = document.createElement('option');
@@ -2518,7 +2643,7 @@ function handleAdminTambahLokasi(e) {
     }
 
     closeModal('modalTambahLokasi');
-    showToast(`Master lokasi "${nama}" (#${id}) berhasil ditambahkan dan disimpan!`, 'check');
+    showToast(`Master lokasi "${nama}" berhasil ditambahkan dan disimpan!`, 'check');
     e.target.reset();
 }
 
@@ -2528,15 +2653,17 @@ function editMasterLokasiModal(id, lps, kodeKab, wilayah, kab, kec, kel, statusL
         if (el) el.value = (val !== undefined && val !== null) ? val : '';
     };
 
+    const normStatus = (statusLahan && statusLahan.toLowerCase().includes('pemda')) ? 'Pemda' : (statusLahan ? 'Pengembang' : 'Pemda');
+
     setVal('edit_ml_id', id);
     setVal('edit_ml_nama', lps);
     setVal('edit_ml_wilayah', wilayah);
     setVal('edit_ml_kec', kec);
     setVal('edit_ml_kel', kel);
-    setVal('edit_ml_status_lahan', statusLahan || 'Pemda');
+    setVal('edit_ml_status_lahan', normStatus);
     setVal('edit_ml_luas', luas || '');
     setVal('edit_ml_alat_berat', alat || 'Tidak');
-    setVal('edit_ml_truk', truk || 'Tidak Diketahui');
+    setVal('edit_ml_truk', ['Ya', 'Tidak', 'Tidak Diketahui'].includes(truk) ? truk : 'Tidak Diketahui');
     setVal('edit_ml_koord', koord);
     setVal('edit_ml_lat', lat);
     setVal('edit_ml_lng', lng);
@@ -2551,9 +2678,11 @@ function handleAdminUpdateLokasi(e) {
     const wil = document.getElementById('edit_ml_wilayah')?.value;
     const kec = document.getElementById('edit_ml_kec')?.value.trim();
     const kel = document.getElementById('edit_ml_kel')?.value.trim();
-    const statusLahan = document.getElementById('edit_ml_status_lahan')?.value;
+    const rawStatus = document.getElementById('edit_ml_status_lahan')?.value || 'Pemda';
+    const statusLahan = rawStatus === 'Pemda' ? 'Pemda' : 'Pengembang';
     const luas = document.getElementById('edit_ml_luas')?.value;
-    const alat = document.getElementById('edit_ml_alat_berat')?.value;
+    const alat = document.getElementById('edit_ml_alat_berat')?.value || 'Tidak';
+    const truk = document.getElementById('edit_ml_truk')?.value || 'Tidak Diketahui';
     const koord = document.getElementById('edit_ml_koord')?.value.trim();
     const lat = document.getElementById('edit_ml_lat')?.value.trim();
     const lng = document.getElementById('edit_ml_lng')?.value.trim();
@@ -2564,23 +2693,23 @@ function handleAdminUpdateLokasi(e) {
             ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/25'
             : 'bg-blue-500/15 text-blue-600 border-blue-500/25';
 
-        const hasAlat = alat && !['tidak', 'tidak ada', '-', 'none'].includes(String(alat).toLowerCase());
+        const hasAlat = alat && !['tidak', 'tidak ada', '-', 'none', 'tidak diketahui'].includes(String(alat).toLowerCase());
         const alatBadge = hasAlat
             ? `<span class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 border border-amber-500/25 shadow-2xs">
                 <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                ${alat}
+                ${escapeHtmlAttr(alat)}
             </span>`
             : `<span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium text-mut/80 bg-surface border border-line">
-                Tidak Ada
+                ${escapeHtmlAttr(alat === 'Tidak Diketahui' ? 'Tidak Diketahui' : 'Tidak Ada')}
             </span>`;
 
-        row.children[1].innerHTML = `<div>${nama}</div><div class="text-[11px] text-mut font-mono font-normal">${lat}, ${lng}</div>`;
-        row.children[2].innerHTML = `<div class="text-ink font-bold">${wil}</div><div class="text-mut">${kec}, ${kel}</div>`;
-        row.children[3].innerHTML = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${statusLahan}</span>`;
+        row.children[1].innerHTML = `<div>${escapeHtmlAttr(nama)}</div><div class="text-[11px] text-mut font-mono font-normal">${escapeHtmlAttr(lat)}, ${escapeHtmlAttr(lng)}</div>`;
+        row.children[2].innerHTML = `<div class="text-ink font-bold">${escapeHtmlAttr(wil)}</div><div class="text-mut">${escapeHtmlAttr(kec)}, ${escapeHtmlAttr(kel)}</div>`;
+        row.children[3].innerHTML = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${escapeHtmlAttr(statusLahan)}</span>`;
         row.children[4].textContent = Number(luas || 0).toLocaleString('id-ID');
         row.children[5].className = 'p-4 whitespace-nowrap';
         row.children[5].innerHTML = alatBadge;
-        row.children[6].textContent = koord;
+        row.children[6].textContent = koord || '-';
 
         const editBtn = row.querySelector('button[onclick*="triggerEditSpot"]');
         if (editBtn) {
@@ -2591,6 +2720,7 @@ function handleAdminUpdateLokasi(e) {
             editBtn.dataset.statusLahan = statusLahan;
             editBtn.dataset.luas = luas;
             editBtn.dataset.alat = alat;
+            editBtn.dataset.truk = truk;
             editBtn.dataset.koord = koord;
             editBtn.dataset.lat = lat;
             editBtn.dataset.lng = lng;
@@ -2600,6 +2730,21 @@ function handleAdminUpdateLokasi(e) {
 
         row.classList.add('bg-acc/15', 'transition-all');
         setTimeout(() => row.classList.remove('bg-acc/15'), 400);
+    }
+
+    const memSpot = SIPEKA_ALL_SPOTS.find(s => String(s.id_spot) === String(id));
+    if (memSpot) {
+        memSpot.lps = nama;
+        memSpot.wilayah_grup = wil;
+        memSpot.kec = kec;
+        memSpot.kel = kel;
+        memSpot.status_lahan = statusLahan;
+        memSpot.luas_lahan = parseInt(luas) || 0;
+        memSpot.alat_berat = alat;
+        memSpot.truk = truk;
+        memSpot.nama_koordinator = koord;
+        memSpot.lat = lat;
+        memSpot.lng = lng;
     }
 
     // Persist update to database
@@ -2619,6 +2764,7 @@ function handleAdminUpdateLokasi(e) {
             status_lahan: statusLahan,
             luas_lahan: parseInt(luas) || 0,
             alat_berat: alat,
+            truk: truk,
             nama_koordinator: koord,
             lat: parseFloat(lat) || -6.2088,
             lng: parseFloat(lng) || 106.8361
@@ -2678,17 +2824,21 @@ function adminVerifikasiLaporan(id) {
     const row = document.getElementById(`admin-rep-row-${id}`);
     if (row) {
         if (row.children[5]) {
-            row.children[5].innerHTML = `
-                <span class="inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-600 border-emerald-500/20">
-                    Terverifikasi
-                </span>
-            `;
+            row.children[5].innerHTML = getLaporanBadgeHtml('Terverifikasi');
         }
+        row.dataset.status = 'terverifikasi';
         const verifBtn = row.querySelector('button[onclick*="adminVerifikasiLaporan"]');
         if (verifBtn) verifBtn.remove();
+        const editBtn = row.querySelector('button[onclick*="triggerAdminEditLaporan"]');
+        if (editBtn) editBtn.dataset.status = 'Terverifikasi';
 
         row.classList.add('bg-emerald-500/[0.08]', 'transition-all');
         setTimeout(() => row.classList.remove('bg-emerald-500/[0.08]'), 400);
+    }
+
+    const petRow = document.getElementById(`row-laporan-${id}`);
+    if (petRow && petRow.children[3]) {
+        petRow.children[3].innerHTML = getLaporanBadgeHtml('Terverifikasi');
     }
 
     // Persist verification to database
@@ -2729,8 +2879,7 @@ function handleAdminUpdateLaporan(e) {
     if (row) {
         if (row.children[3]) row.children[3].textContent = `${tonase} ton`;
         if (row.children[4]) row.children[4].textContent = `${ritase} rit`;
-        const badgeColor = status === 'Siaga' ? 'bg-acc/15 text-acc border-acc/25' : (status === 'Pending' ? 'bg-blue-500/15 text-blue-600 border-blue-500/20' : 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20');
-        if (row.children[5]) row.children[5].innerHTML = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeColor}">${status}</span>`;
+        if (row.children[5]) row.children[5].innerHTML = getLaporanBadgeHtml(status);
         row.dataset.status = (status || '').toLowerCase();
 
         const btn = row.querySelector('button[onclick*="triggerAdminEditLaporan"]');
@@ -2740,9 +2889,31 @@ function handleAdminUpdateLaporan(e) {
             btn.dataset.status = status;
             btn.dataset.catatan = catatan;
         }
+        if (String(status).toLowerCase() === 'terverifikasi') {
+            const verifBtn = row.querySelector('button[onclick*="adminVerifikasiLaporan"]');
+            if (verifBtn) verifBtn.remove();
+        }
 
         row.classList.add('bg-acc/15', 'transition-all');
         setTimeout(() => row.classList.remove('bg-acc/15'), 400);
+    }
+
+    // Sinkronkan juga ke tabel Laporan Petugas
+    const petRow = document.getElementById(`row-laporan-${id}`);
+    if (petRow) {
+        if (petRow.children[2]) {
+            petRow.children[2].innerHTML = `
+                <div class="font-extrabold text-ink num text-xs sm:text-sm">${escapeHtmlAttr(tonase)} ton</div>
+                <div class="text-[11px] text-mut num font-medium">${escapeHtmlAttr(ritase)} rit</div>
+            `;
+        }
+        if (petRow.children[3]) petRow.children[3].innerHTML = getLaporanBadgeHtml(status);
+        const petBtn = petRow.querySelector('button[onclick*="triggerEditLaporan"]');
+        if (petBtn) {
+            petBtn.dataset.tonase = tonase;
+            petBtn.dataset.ritase = ritase;
+            petBtn.dataset.catatan = catatan;
+        }
     }
 
     // Persist update to database
@@ -2772,6 +2943,16 @@ function adminHapusLaporan(id) {
         row.style.opacity = '0';
         row.style.transform = 'translateX(-25px)';
         setTimeout(() => row.remove(), 350);
+
+        const petRow = document.getElementById(`row-laporan-${id}`);
+        if (petRow) {
+            petRow.remove();
+            const countEl = document.getElementById('countLaporan');
+            if (countEl) {
+                const cur = parseInt(countEl.textContent) || 1;
+                countEl.textContent = Math.max(0, cur - 1) + ' laporan';
+            }
+        }
 
         // Delete from database
         fetch(`/laporan/${id}`, {
@@ -2873,6 +3054,14 @@ function getNextPetugasId() {
     return 'P-' + String(maxNum + 1).padStart(3, '0');
 }
 
+function getPetugasBadgeHtml(status) {
+    const st = String(status || 'Aktif');
+    const cls = st === 'Aktif'
+        ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/25'
+        : (st === 'Cuti' ? 'bg-amber-500/15 text-amber-700 border-amber-500/25' : 'bg-mut/10 text-mut border-line');
+    return `<span class="inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${cls}">${escapeHtmlAttr(st)}</span>`;
+}
+
 function insertPetugasRow(p, isNew = false) {
     const tbody = document.getElementById('tbodyAdminPetugas');
     if (!tbody) return;
@@ -2883,41 +3072,39 @@ function insertPetugasRow(p, isNew = false) {
     tr.dataset.search = `${(p.nama || '').toLowerCase()} ${(p.posko || '').toLowerCase()} ${(p.wilayah || '').toLowerCase()} ${(p.tugas || '').toLowerCase()}`;
     tr.dataset.status = (p.status || 'aktif').toLowerCase();
     tr.innerHTML = `
-        <td class="p-4 font-mono text-xs text-mut font-bold">${p.id}</td>
-        <td class="p-4 font-bold text-ink flex items-center gap-3">
-            <div class="w-8 h-8 rounded-full bg-surface border border-line flex items-center justify-center text-xs font-bold text-ink shadow-2xs">
-                ${(p.nama || 'P').charAt(0).toUpperCase()}
+        <td class="p-4 font-mono text-xs text-mut font-bold">${escapeHtmlAttr(p.id)}</td>
+        <td class="p-4 font-bold text-ink">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-surface border border-line flex items-center justify-center text-xs font-bold text-ink shadow-2xs shrink-0">
+                    ${escapeHtmlAttr((p.nama || 'P').charAt(0).toUpperCase())}
+                </div>
+                <span>${escapeHtmlAttr(p.nama)}</span>
             </div>
-            <span>${p.nama}</span>
         </td>
         <td class="p-4 text-xs">
-            <div class="text-ink font-bold">${p.posko}</div>
-            <div class="text-mut">${p.wilayah}</div>
+            <div class="text-ink font-bold">${escapeHtmlAttr(p.posko)}</div>
+            <div class="text-mut">${escapeHtmlAttr(p.wilayah)}</div>
         </td>
-        <td class="p-4 text-xs font-mono text-mut font-semibold">${p.telp}</td>
-        <td class="p-4 text-xs text-ink font-bold">${p.tugas}</td>
-        <td class="p-4">
-            <span class="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full border ${p.status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line'}">
-                ${p.status || 'Aktif'}
-            </span>
-        </td>
+        <td class="p-4 text-xs font-mono text-mut font-semibold">${escapeHtmlAttr(p.telp)}</td>
+        <td class="p-4 text-xs text-ink font-bold">${escapeHtmlAttr(p.tugas)}</td>
+        <td class="p-4">${getPetugasBadgeHtml(p.status || 'Aktif')}</td>
         <td class="p-4 text-right whitespace-nowrap">
             <button type="button"
                 onclick="triggerEditPetugas(this)"
-                data-id="${p.id}"
-                data-nama="${(p.nama || '').replace(/"/g, '&quot;')}"
-                data-wilayah="${(p.wilayah || '').replace(/"/g, '&quot;')}"
-                data-posko="${(p.posko || '').replace(/"/g, '&quot;')}"
-                data-telp="${p.telp}"
-                data-status="${p.status || 'Aktif'}"
-                data-tugas="${(p.tugas || '').replace(/"/g, '&quot;')}"
+                data-id="${escapeHtmlAttr(p.id)}"
+                data-nama="${escapeHtmlAttr(p.nama || '')}"
+                data-wilayah="${escapeHtmlAttr(p.wilayah || '')}"
+                data-posko="${escapeHtmlAttr(p.posko || '')}"
+                data-telp="${escapeHtmlAttr(p.telp)}"
+                data-status="${escapeHtmlAttr(p.status || 'Aktif')}"
+                data-tugas="${escapeHtmlAttr(p.tugas || '')}"
                 class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink hover:border-acc hover:text-acc font-bold transition active:scale-95 shadow-2xs mr-1.5">
                 Edit
             </button>
             <button type="button"
                 onclick="triggerHapusPetugas(this)"
-                data-id="${p.id}"
-                data-nama="${(p.nama || '').replace(/"/g, '&quot;')}"
+                data-id="${escapeHtmlAttr(p.id)}"
+                data-nama="${escapeHtmlAttr(p.nama || '')}"
                 class="px-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-red-600 hover:bg-red-500 hover:text-white font-bold transition active:scale-95 shadow-2xs">
                 Hapus
             </button>
@@ -2942,6 +3129,29 @@ function adminFilterPetugas() {
     });
 }
 
+function syncLapPetugasSelect(nama, posko, action = 'add', oldNama = null) {
+    const sel = document.getElementById('lap_petugas');
+    if (!sel) return;
+    if (action === 'add' && nama) {
+        if (!Array.from(sel.options).some(o => o.value === nama)) {
+            const opt = document.createElement('option');
+            opt.value = nama;
+            opt.textContent = `${nama} (${posko || 'Posko UPK BA'})`;
+            sel.appendChild(opt);
+        }
+    } else if (action === 'update' && oldNama) {
+        const target = Array.from(sel.options).find(o => o.value === oldNama);
+        if (target) {
+            target.value = nama;
+            target.textContent = `${nama} (${posko || 'Posko UPK BA'})`;
+        }
+    } else if (action === 'delete' && nama) {
+        Array.from(sel.options).forEach(o => {
+            if (o.value === nama) o.remove();
+        });
+    }
+}
+
 function handleAdminTambahPetugas(e) {
     e.preventDefault();
     const nama = document.getElementById('pet_nama')?.value.trim() || 'Petugas Baru';
@@ -2955,6 +3165,7 @@ function handleAdminTambahPetugas(e) {
 
     insertPetugasRow(petObj, true);
     saveLocalAddedPetugas(petObj);
+    syncLapPetugasSelect(nama, posko, 'add');
 
     // Persist to MySQL database
     fetch('/petugas', {
@@ -2965,6 +3176,7 @@ function handleAdminTambahPetugas(e) {
             'Accept': 'application/json'
         },
         body: JSON.stringify({
+            id: id,
             nama: nama,
             wilayah: wil,
             posko: posko,
@@ -3019,15 +3231,17 @@ function handleAdminUpdatePetugas(e) {
     const tugas = document.getElementById('edit_pet_tugas')?.value;
 
     const row = document.getElementById(`row-petugas-${id}`);
+    let oldNama = null;
     if (row) {
         const nameSpan = row.children[1].querySelector('span');
+        oldNama = nameSpan?.textContent;
         if (nameSpan) nameSpan.textContent = nama;
-        row.children[2].innerHTML = `<div class="text-ink font-bold">${posko}</div><div class="text-mut">${wil}</div>`;
+        const avatarEl = row.children[1].querySelector('div > div');
+        if (avatarEl) avatarEl.textContent = (nama || 'P').charAt(0).toUpperCase();
+        row.children[2].innerHTML = `<div class="text-ink font-bold">${escapeHtmlAttr(posko)}</div><div class="text-mut">${escapeHtmlAttr(wil)}</div>`;
         row.children[3].textContent = telp;
         row.children[4].textContent = tugas;
-
-        const badgeClass = status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line';
-        row.children[5].innerHTML = `<span class="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${status}</span>`;
+        row.children[5].innerHTML = getPetugasBadgeHtml(status);
 
         const editBtn = row.querySelector('button[onclick*="triggerEditPetugas"]');
         if (editBtn) {
@@ -3038,6 +3252,8 @@ function handleAdminUpdatePetugas(e) {
             editBtn.dataset.status = status;
             editBtn.dataset.tugas = tugas;
         }
+        const delBtn = row.querySelector('button[onclick*="triggerHapusPetugas"]');
+        if (delBtn) delBtn.dataset.nama = nama;
 
         row.dataset.search = `${(nama || '').toLowerCase()} ${(posko || '').toLowerCase()} ${(wil || '').toLowerCase()} ${(tugas || '').toLowerCase()}`;
         row.dataset.status = (status || 'aktif').toLowerCase();
@@ -3047,6 +3263,7 @@ function handleAdminUpdatePetugas(e) {
         row.classList.add('bg-acc/15', 'transition-all');
         setTimeout(() => row.classList.remove('bg-acc/15'), 400);
     }
+    syncLapPetugasSelect(nama, posko, 'update', oldNama || nama);
 
     // Persist update to database
     fetch(`/petugas/${id}`, {
@@ -3083,12 +3300,14 @@ function hapusPetugasModal(id, nama) {
 function executeHapusPetugas() {
     if (deletePetugasId) {
         const row = document.getElementById(`row-petugas-${deletePetugasId}`);
+        const deletedNama = row?.querySelector('td:nth-child(2) span')?.textContent || null;
         if (row) {
             row.style.transition = 'all 0.35s ease';
             row.style.opacity = '0';
             row.style.transform = 'translateX(-30px)';
             setTimeout(() => row.remove(), 350);
         }
+        if (deletedNama) syncLapPetugasSelect(deletedNama, '', 'delete');
 
         // Delete from database
         fetch(`/petugas/${deletePetugasId}`, {
@@ -3128,12 +3347,10 @@ function restoreLocalPetugas() {
         if (row) {
             const nameSpan = row.children[1].querySelector('span');
             if (nameSpan) nameSpan.textContent = data.nama;
-            row.children[2].innerHTML = `<div class="text-ink font-bold">${data.posko}</div><div class="text-mut">${data.wil}</div>`;
+            row.children[2].innerHTML = `<div class="text-ink font-bold">${escapeHtmlAttr(data.posko)}</div><div class="text-mut">${escapeHtmlAttr(data.wil)}</div>`;
             row.children[3].textContent = data.telp;
             row.children[4].textContent = data.tugas;
-
-            const badgeClass = data.status === 'Aktif' ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20' : 'bg-surface text-mut border-line';
-            row.children[5].innerHTML = `<span class="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${data.status}</span>`;
+            row.children[5].innerHTML = getPetugasBadgeHtml(data.status);
 
             const editBtn = row.querySelector('button[onclick*="triggerEditPetugas"]');
             if (editBtn) {
