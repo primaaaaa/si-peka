@@ -22,8 +22,8 @@
                 <p class="text-xs text-mut mb-5">Masukkan data hasil observasi dan penimbangan ritase.</p>
 
                 <form id="formInputLaporan" onsubmit="handleSimpanLaporan(event)" class="space-y-4">
-                    <!-- 1. Pilih Kota Jakarta dulu, baru 2. Pilih Kecamatan -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- 1. Pilih Kota Jakarta dulu, baru 2. Pilih Kecamatan (Atas-Bawah) -->
+                    <div class="space-y-3">
                         <div>
                             <label for="lap_kota" class="block text-xs font-bold text-ink mb-1.5">1. Pilih Kota Jakarta</label>
                             <select id="lap_kota" onchange="onLapKotaChange()" class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
@@ -43,22 +43,41 @@
                         </div>
                     </div>
 
-                    <!-- 3. Cari & Pilih Titik Lokasi / LPS -->
-                    <div class="space-y-2">
+                    <!-- 3. Searchable Dropdown Nama Kali / Saluran PHB / LPS -->
+                    <div class="space-y-1.5" id="lap_titik_combobox">
                         <div class="flex items-center justify-between gap-2">
-                            <label for="lap_titik" class="block text-xs font-bold text-ink">3. Cari &amp; Pilih Titik Lokasi / LPS</label>
+                            <label for="lap_titik_trigger" class="block text-xs font-bold text-ink">3. Nama Kali / Saluran PHB / LPS</label>
                             <span id="lap_titik_count" class="text-[10px] font-bold text-mut px-2 py-0.5 rounded-full bg-surface border border-line num">{{ $totalSpots }} titik</span>
                         </div>
+                        <input type="hidden" id="lap_titik" value="">
+                        <input type="hidden" id="lap_titik_id" value="">
+                        <input type="hidden" id="lap_titik_wil" value="">
                         <div class="relative">
-                            <svg class="absolute left-3.5 top-2.5 w-4 h-4 text-mut pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                            <input type="text" id="lap_titik_search" oninput="filterLapSpotOptions()" placeholder="Cari nama kali, saluran PHB, atau kelurahan..." class="w-full pl-9 pr-3.5 py-2 text-xs rounded-2xl bg-surface border border-line text-ink placeholder:text-mut/70 focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                            <button type="button" id="lap_titik_trigger" onclick="toggleLapTitikDropdown()" aria-haspopup="listbox" aria-expanded="false"
+                                class="w-full px-3.5 py-2.5 text-left text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink hover:border-acc/60 focus:border-acc focus:ring-1 focus:ring-acc transition outline-none flex items-center justify-between gap-2">
+                                <span id="lap_titik_display" class="truncate text-mut">-- Pilih Nama Kali / Saluran PHB --</span>
+                                <svg id="lap_titik_chevron" class="w-4 h-4 text-mut shrink-0 transition-transform duration-150" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+
+                            <div id="lap_titik_dropdown" class="hidden absolute left-0 right-0 mt-1.5 z-40 rounded-2xl bg-[#FBFCFA] border border-line shadow-xl overflow-hidden">
+                                <div class="p-2 border-b border-line bg-surface">
+                                    <div class="relative">
+                                        <svg class="absolute left-3 top-2.5 w-3.5 h-3.5 text-mut pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                        <input type="text" id="lap_titik_search" oninput="filterLapSpotOptions()" placeholder="Ketik nama PHB, kali, atau kelurahan..."
+                                            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-[#FBFCFA] border border-line text-ink placeholder:text-mut/70 focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                                    </div>
+                                </div>
+                                <div id="lap_titik_list" role="listbox" class="max-h-60 overflow-y-auto divide-y divide-line/50">
+                                    @foreach($sampleSpots as $s)
+                                        <button type="button" onclick="selectLapSpotOption('{{ addslashes($s->lps) }}', {{ $s->id_spot }}, '{{ addslashes($s->wilayah_grup) }}')"
+                                            class="w-full text-left px-3.5 py-2.5 hover:bg-surface transition flex flex-col gap-0.5">
+                                            <span class="text-xs font-bold text-ink">{{ $s->lps }}</span>
+                                            <span class="text-[11px] text-mut">{{ $s->kec ? $s->kec . ' · ' : '' }}{{ $s->wilayah_grup }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
                         </div>
-                        <select id="lap_titik" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
-                            <option value="">-- Pilih Titik Kali/Sungai ({{ $totalSpots }} titik) --</option>
-                            @foreach($sampleSpots as $s)
-                                <option value="{{ $s->lps }}" data-id="{{ $s->id_spot }}" data-wil="{{ $s->wilayah_grup }}">{{ $s->lps }} ({{ $s->kec ? $s->kec . ' · ' : '' }}{{ $s->wilayah_grup }})</option>
-                            @endforeach
-                        </select>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">

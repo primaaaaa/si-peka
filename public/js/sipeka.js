@@ -2259,11 +2259,16 @@ let nextLaporanId = 200;
 
 function handleSimpanLaporan(e) {
     e.preventDefault();
-    const selectTitik = document.getElementById('lap_titik');
-    const selectedOpt = selectTitik?.options[selectTitik.selectedIndex];
-    const titik = selectTitik?.value || '';
-    const idSpot = selectedOpt?.dataset?.id ? Number(selectedOpt.dataset.id) : null;
-    const wilayah = selectedOpt?.dataset?.wil || 'DKI Jakarta';
+    const inputTitik = document.getElementById('lap_titik');
+    const titik = (inputTitik?.value || '').trim();
+    if (!titik) {
+        showToast('Pilih nama kali / saluran PHB terlebih dahulu!', 'warn');
+        toggleLapTitikDropdown(true);
+        return;
+    }
+    const idVal = document.getElementById('lap_titik_id')?.value;
+    const idSpot = idVal ? Number(idVal) : null;
+    const wilayah = document.getElementById('lap_titik_wil')?.value || 'DKI Jakarta';
     const tonase = document.getElementById('lap_tonase').value;
     const ritase = document.getElementById('lap_ritase').value;
     const petugas = (document.getElementById('lap_petugas')?.value || '').trim();
@@ -2405,6 +2410,7 @@ function handleSimpanLaporan(e) {
     }).catch(() => { });
 
     e.target.reset();
+    if (typeof clearLapSpotSelection === 'function') clearLapSpotSelection();
     if (typeof onLapKotaChange === 'function') onLapKotaChange();
     showToast('Laporan observasi berhasil dikirim dan tersimpan!', 'check');
 }
@@ -3790,13 +3796,58 @@ function onLapKecamatanChange() {
     filterLapSpotOptions();
 }
 
+function toggleLapTitikDropdown(forceOpen = null) {
+    const dropdown = document.getElementById('lap_titik_dropdown');
+    const trigger = document.getElementById('lap_titik_trigger');
+    const chevron = document.getElementById('lap_titik_chevron');
+    const searchEl = document.getElementById('lap_titik_search');
+    if (!dropdown) return;
+
+    const isCurrentlyOpen = !dropdown.classList.contains('hidden');
+    const nextOpen = forceOpen !== null ? Boolean(forceOpen) : !isCurrentlyOpen;
+
+    dropdown.classList.toggle('hidden', !nextOpen);
+    if (trigger) trigger.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    if (chevron) chevron.classList.toggle('rotate-180', nextOpen);
+
+    if (nextOpen) {
+        filterLapSpotOptions();
+        setTimeout(() => searchEl?.focus(), 20);
+    }
+}
+
+function selectLapSpotOption(lps, idSpot = '', wilayah = 'DKI Jakarta') {
+    const inputTitik = document.getElementById('lap_titik');
+    const inputId = document.getElementById('lap_titik_id');
+    const inputWil = document.getElementById('lap_titik_wil');
+    const displayEl = document.getElementById('lap_titik_display');
+
+    if (inputTitik) inputTitik.value = lps || '';
+    if (inputId) inputId.value = idSpot || '';
+    if (inputWil) inputWil.value = wilayah || 'DKI Jakarta';
+    if (displayEl) {
+        displayEl.textContent = lps || '-- Pilih Nama Kali / Saluran PHB --';
+        displayEl.classList.toggle('text-mut', !lps);
+        displayEl.classList.toggle('text-ink', Boolean(lps));
+        displayEl.classList.toggle('font-semibold', Boolean(lps));
+    }
+    toggleLapTitikDropdown(false);
+}
+
+function clearLapSpotSelection() {
+    selectLapSpotOption('', '', '');
+    const searchEl = document.getElementById('lap_titik_search');
+    if (searchEl) searchEl.value = '';
+}
+
 function filterLapSpotOptions() {
     const selKota = document.getElementById('lap_kota');
     const selKec = document.getElementById('lap_kecamatan');
     const searchEl = document.getElementById('lap_titik_search');
-    const selLap = document.getElementById('lap_titik');
+    const listEl = document.getElementById('lap_titik_list');
     const countEl = document.getElementById('lap_titik_count');
-    if (!selLap || SIPEKA_ALL_SPOTS.length === 0) return;
+    const currentVal = document.getElementById('lap_titik')?.value || '';
+    if (!listEl || SIPEKA_ALL_SPOTS.length === 0) return;
 
     const kota = selKota ? selKota.value : '';
     const kec = selKec ? selKec.value.toUpperCase() : '';
@@ -3814,32 +3865,42 @@ function filterLapSpotOptions() {
 
     if (countEl) countEl.textContent = `${filtered.length} titik`;
 
-    const prevVal = selLap.value;
-    selLap.innerHTML = '';
-    const defaultOpt = document.createElement('option');
-    defaultOpt.value = '';
-    defaultOpt.textContent = filtered.length > 0
-        ? `-- Pilih Titik Lokasi (${filtered.length} tersedia) --`
-        : '-- Tidak ada titik yang cocok --';
-    selLap.appendChild(defaultOpt);
+    if (currentVal && !filtered.some(s => s.lps === currentVal) && !q) {
+        clearLapSpotSelection();
+    }
+
+    listEl.innerHTML = '';
+    if (filtered.length === 0) {
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'px-4 py-5 text-center text-xs text-mut';
+        emptyEl.textContent = 'Tidak ada nama kali / saluran PHB yang cocok.';
+        listEl.appendChild(emptyEl);
+        return;
+    }
 
     const frag = document.createDocumentFragment();
     filtered.forEach(spot => {
-        const opt = document.createElement('option');
-        opt.value = spot.lps;
-        opt.dataset.id = spot.id_spot;
-        opt.dataset.wil = spot.wilayah_grup || spot.kab || 'DKI Jakarta';
-        const kecTxt = spot.kec ? `${spot.kec} · ` : '';
-        opt.textContent = `${spot.lps} (${kecTxt}${spot.kab || spot.wilayah_grup})`;
-        frag.appendChild(opt);
-    });
-    selLap.appendChild(frag);
+        const isSelected = currentVal && spot.lps === currentVal;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left px-3.5 py-2.5 transition flex flex-col gap-0.5 ' +
+            (isSelected ? 'bg-acc/10 text-acc' : 'hover:bg-surface text-ink');
+        btn.onclick = () => selectLapSpotOption(spot.lps, spot.id_spot, spot.wilayah_grup || spot.kab || 'DKI Jakarta');
 
-    if (prevVal && filtered.some(s => s.lps === prevVal)) {
-        selLap.value = prevVal;
-    } else if (filtered.length === 1 && q) {
-        selLap.value = filtered[0].lps;
-    }
+        const title = document.createElement('span');
+        title.className = 'text-xs font-bold ' + (isSelected ? 'text-acc' : 'text-ink');
+        title.textContent = spot.lps;
+
+        const sub = document.createElement('span');
+        sub.className = 'text-[11px] text-mut';
+        const kecTxt = spot.kec ? `${spot.kec} · ` : '';
+        sub.textContent = `${kecTxt}${spot.kab || spot.wilayah_grup || ''}`;
+
+        btn.appendChild(title);
+        btn.appendChild(sub);
+        frag.appendChild(btn);
+    });
+    listEl.appendChild(frag);
 }
 
 // --- Initialization on Page Load ---
@@ -3883,6 +3944,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Preload semua titik secara non-blocking di background agar filter wilayah & pencarian langsung instan (0ms)
     setTimeout(() => ensureAllSpotsLoaded(), 200);
+
+    // Tutup dropdown PHB saat klik di luar combobox atau tekan Escape
+    document.addEventListener('click', e => {
+        const combobox = document.getElementById('lap_titik_combobox');
+        if (combobox && !combobox.contains(e.target)) {
+            toggleLapTitikDropdown(false);
+        }
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') toggleLapTitikDropdown(false);
+    });
 });
 
 // Explicit Global Exports for Inline HTML Handlers
@@ -3899,6 +3971,9 @@ window.toggleMapFilterExpand = toggleMapFilterExpand;
 window.onLapKotaChange = onLapKotaChange;
 window.onLapKecamatanChange = onLapKecamatanChange;
 window.filterLapSpotOptions = filterLapSpotOptions;
+window.toggleLapTitikDropdown = toggleLapTitikDropdown;
+window.selectLapSpotOption = selectLapSpotOption;
+window.clearLapSpotSelection = clearLapSpotSelection;
 window.drawR = drawR;
 window.drawP = drawP;
 window.go = go;
