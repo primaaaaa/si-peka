@@ -56,7 +56,7 @@
             <div class="relative mt-3" id="predChartBox">
                 <svg id="predChartSvg" viewBox="0 0 760 280" class="w-full h-auto touch-pan-y" role="img" aria-label="Grafik tren proyeksi volume sampah"></svg>
                 <!-- Floating Interactive Tooltip -->
-                <div id="predTip" class="chart-tooltip pointer-events-none absolute hidden -translate-x-1/2 rounded-xl bg-[#14211C]/95 backdrop-blur-md text-[#FBFCFA] text-xs px-3.5 py-2.5 shadow-2xl whitespace-nowrap z-20 border border-white/15 transition-all"></div>
+                <div id="predTip" class="chart-tooltip pointer-events-none absolute hidden -translate-x-1/2 rounded-xl bg-[#14211C] text-[#FBFCFA] text-xs px-3.5 py-2.5 shadow-2xl whitespace-nowrap z-20 border border-white/15 transition-all"></div>
             </div>
         </div>
 

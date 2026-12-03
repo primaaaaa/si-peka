@@ -190,8 +190,8 @@
 
     <!-- TAB 2: PETA KEDARURATAN -->
     <div id="spotTabMap" class="hidden space-y-5">
-        <!-- Panel Filter Peta Kedaruratan & Filter Badges Kabupaten -->
-        <div class="p-4 sm:p-5 rounded-3xl bg-panel border border-line shadow-subtle space-y-3.5">
+        <!-- Panel Filter Peta Kedaruratan (Statis dalam flow agar scroll mulus tanpa ngadet) -->
+        <div id="mapFilterCard" class="p-4 sm:p-5 rounded-3xl bg-panel border border-line shadow-subtle space-y-3.5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2 select-none">
                     <span class="text-xs font-bold text-mut mr-1">Filter Status Peta:</span>
@@ -249,9 +249,75 @@
             </div>
         </div>
 
+        <!-- Floating Filter Bar Overlay (Fixed solid bg-[#FBFCFA], tanpa glassmorphism & tanpa ngadet) -->
+        <div id="mapFilterFloatingOverlay" class="hidden fixed top-[70px] lg:top-3 inset-x-0 lg:left-64 z-[35] px-4 sm:px-6 lg:px-10 pointer-events-none">
+            <div class="max-w-[1320px] mx-auto pointer-events-auto">
+                <div class="rounded-2xl bg-[#FBFCFA] border border-line shadow-xl px-4 py-2.5">
+                    <div class="flex items-center justify-between gap-2.5 flex-wrap">
+                        <div class="flex items-center gap-2 flex-wrap min-w-0">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-ink">
+                                <svg class="w-3.5 h-3.5 text-acc shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                                <span>Filter Peta:</span>
+                            </span>
+                            <span id="mapFilterSummaryStatus" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-acc/12 text-acc border border-acc/25">Darurat (Siaga)</span>
+                            <span id="mapFilterSummaryKab" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface text-ink border border-line">Semua Kabupaten</span>
+                            <span id="mapFilterSummaryCount" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface text-mut border border-line num">0 titik</span>
+                        </div>
+
+                        <button type="button" id="btnToggleMapFilterExpand" onclick="toggleMapFilterExpand()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-acc hover:bg-acc/90 text-white font-bold text-xs shadow-sm shadow-acc/20 transition active:scale-95 shrink-0">
+                            <span id="btnToggleMapFilterExpandLabel">Buka Filter</span>
+                            <svg id="btnToggleMapFilterExpandIcon" class="w-3.5 h-3.5 transition-transform duration-150" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+
+                    <!-- Expanded Filter Inside Solid Floating Card -->
+                    <div id="mapFilterFloatingExpanded" class="hidden pt-3 mt-2.5 border-t border-line space-y-2.5">
+                        <div class="flex flex-wrap items-center gap-2 select-none">
+                            <span class="text-xs font-bold text-mut mr-1">Status:</span>
+                            <button type="button" onclick="filterMapByStatus('darurat')" class="spot-map-status-btn px-3 py-1 rounded-full text-xs font-bold bg-acc text-white border border-acc transition active:scale-95 whitespace-nowrap" data-map-status="darurat">Darurat (Siaga)</button>
+                            <button type="button" onclick="filterMapByStatus('siaga_waspada')" class="spot-map-status-btn px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-status="siaga_waspada">Siaga &amp; Waspada</button>
+                            <button type="button" onclick="filterMapByStatus('semua')" class="spot-map-status-btn px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-status="semua">Semua Titik</button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 select-none">
+                            <span class="text-xs font-bold text-mut mr-1">Kabupaten:</span>
+                            <button type="button" onclick="filterMapByKabupaten('SEMUA')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-acc text-white border border-acc transition active:scale-95 whitespace-nowrap" data-map-kab="SEMUA">
+                                <span>Semua</span>
+                                <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 text-white">-</span>
+                            </button>
+                            <button type="button" onclick="filterMapByKabupaten('JAKARTA PUSAT')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA PUSAT">
+                                <span class="map-kab-dot w-2 h-2 rounded-full shrink-0" style="background:#2563EB"></span>
+                                <span>Pusat</span>
+                                <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                            </button>
+                            <button type="button" onclick="filterMapByKabupaten('JAKARTA UTARA')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA UTARA">
+                                <span class="map-kab-dot w-2 h-2 rounded-full shrink-0" style="background:#0D9488"></span>
+                                <span>Utara</span>
+                                <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                            </button>
+                            <button type="button" onclick="filterMapByKabupaten('JAKARTA BARAT')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA BARAT">
+                                <span class="map-kab-dot w-2 h-2 rounded-full shrink-0" style="background:#9333EA"></span>
+                                <span>Barat</span>
+                                <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                            </button>
+                            <button type="button" onclick="filterMapByKabupaten('JAKARTA SELATAN')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA SELATAN">
+                                <span class="map-kab-dot w-2 h-2 rounded-full shrink-0" style="background:#DB2777"></span>
+                                <span>Selatan</span>
+                                <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                            </button>
+                            <button type="button" onclick="filterMapByKabupaten('JAKARTA TIMUR')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA TIMUR">
+                                <span class="map-kab-dot w-2 h-2 rounded-full shrink-0" style="background:#92400E"></span>
+                                <span>Timur</span>
+                                <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Kontainer Peta GIS Leaflet -->
         <div class="rounded-3xl bg-panel border border-line overflow-hidden shadow-subtle">
-            <div class="kedaruratan-map-wrap relative">
+            <div class="kedaruratan-map-wrap relative z-0 isolate">
                 <div id="kedaruratanMap" class="w-full h-[460px] sm:h-[560px] bg-surface" aria-label="Peta sebaran titik kedaruratan sampah DKI Jakarta"></div>
 
                 <!-- Overlay Loading Peta -->

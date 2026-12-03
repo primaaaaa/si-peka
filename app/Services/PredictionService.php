@@ -32,33 +32,35 @@ class PredictionService
      */
     public function health(): array
     {
-        $remote = $this->requestFastApi('GET', '/api/health');
-        if ($remote !== null && ! empty($remote['ml_model_loaded'])) {
-            $remote['bridge_mode'] = 'fastapi';
+        return Cache::store('file')->remember('sipeka_ml_health_v1', 10, function (): array {
+            $remote = $this->requestFastApi('GET', '/api/health');
+            if ($remote !== null && ! empty($remote['ml_model_loaded'])) {
+                $remote['bridge_mode'] = 'fastapi';
 
-            return $remote;
-        }
+                return $remote;
+            }
 
-        $meta = $this->getModelMetadata();
+            $meta = $this->getModelMetadata();
 
-        return [
-            'status' => $meta['has_model'] ? 'healthy' : 'unavailable',
-            'timestamp' => now()->toIso8601String(),
-            'ml_model_loaded' => $meta['has_model'],
-            'model_source' => $meta['has_model']
-                ? "{$meta['model']} ({$meta['versi_fitur']}) via .{$this->preferredFormat} (Laravel Bridge)"
-                : 'No model artifact found',
-            'model_version' => $meta['model_version'],
-            'model_type' => $meta['model'],
-            'available_formats' => $meta['available_formats'],
-            'total_spots_in_model' => $meta['total_spots_in_model'],
-            'metrics' => [
-                'validation' => $meta['metrik_validation'],
-                'test' => $meta['metrik_test'],
-            ],
-            'bridge_mode' => 'local_cli',
-            'version' => '2.0.0',
-        ];
+            return [
+                'status' => $meta['has_model'] ? 'healthy' : 'unavailable',
+                'timestamp' => now()->toIso8601String(),
+                'ml_model_loaded' => $meta['has_model'],
+                'model_source' => $meta['has_model']
+                    ? "{$meta['model']} ({$meta['versi_fitur']}) via .{$this->preferredFormat} (Laravel Bridge)"
+                    : 'No model artifact found',
+                'model_version' => $meta['model_version'],
+                'model_type' => $meta['model'],
+                'available_formats' => $meta['available_formats'],
+                'total_spots_in_model' => $meta['total_spots_in_model'],
+                'metrics' => [
+                    'validation' => $meta['metrik_validation'],
+                    'test' => $meta['metrik_test'],
+                ],
+                'bridge_mode' => 'local_cli',
+                'version' => '2.0.0',
+            ];
+        });
     }
 
     /**

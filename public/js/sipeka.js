@@ -79,7 +79,7 @@ async function checkFastApiConnection() {
     const healthUrl = getEndpoint('health', '/ml/health');
     try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000);
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
         const res = await fetch(healthUrl, { signal: controller.signal });
         clearTimeout(timeoutId);
 
@@ -233,6 +233,12 @@ function go(t) {
     }
 
     window.scrollTo(0, 0);
+
+    if (t !== 'titik-pantau') {
+        mapFilterIsFloating = false;
+        mapFilterPinnedOpen = false;
+        syncMapFilterFloatingUI();
+    }
 
     if (t === 'ringkasan') drawR();
     if (t === 'prediksi') drawP();
@@ -1030,7 +1036,7 @@ function closeModal(id) {
 }
 
 // Global escape key handler to dismiss any open modal
-document.addEventListener('keydown', function(e) {
+document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
         const openBackdrop = document.querySelector('.modal-backdrop.opacity-100');
         if (openBackdrop && openBackdrop.id) {
@@ -1452,11 +1458,11 @@ async function fetchAndResetSpotGrid() {
 
     grid.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 py-12 text-center text-mut text-xs sm:text-sm flex flex-col items-center justify-center gap-3">' +
         '<svg class="w-6 h-6 animate-spin text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor">' +
-            '<circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle>' +
-            '<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>' +
+        '<circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle>' +
+        '<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>' +
         '</svg>' +
         '<span class="font-medium">Memuat titik pantau ' + (spotActiveWilayah !== 'SEMUA' ? spotActiveWilayah : '') + '...</span>' +
-    '</div>';
+        '</div>';
 
     updateSpotPaginationUI(0, spotTotalAvailable, true);
 
@@ -1533,6 +1539,12 @@ let spotActiveTab = 'list';
 let mapActiveKab = 'SEMUA';
 let mapActiveStatus = 'darurat';
 let mapShowBoundaries = true;
+let mapFilterIsFloating = false;
+let mapFilterPinnedOpen = false;
+let mapFilterObserver = null;
+let isMapInteracting = false;
+let sharedRegionTooltip = null;
+let sharedSpotTooltip = null;
 let kedaruratanMap = null;
 let kedaruratanLayerGroup = null;
 let kedaruratanMarkerRenderer = null;
@@ -1540,6 +1552,14 @@ let jakartaBoundaryLayer = null;
 let jakartaBoundaryRenderer = null;
 let jakartaGeoJsonCache = null;
 let jakartaGeoJsonPromise = null;
+
+const KAB_CLUSTER_CENTERS = [
+    { key: 'JAKARTA PUSAT', short: 'Pusat', color: '#2563EB', center: [-6.1825, 106.8340] },
+    { key: 'JAKARTA UTARA', short: 'Utara', color: '#0D9488', center: [-6.1250, 106.8850] },
+    { key: 'JAKARTA BARAT', short: 'Barat', color: '#9333EA', center: [-6.1650, 106.7520] },
+    { key: 'JAKARTA SELATAN', short: 'Selatan', color: '#DB2777', center: [-6.2650, 106.8100] },
+    { key: 'JAKARTA TIMUR', short: 'Timur', color: '#92400E', center: [-6.2350, 106.9050] },
+];
 
 const KAB_BOUNDARY_META = {
     '31.71': { color: '#2563EB', label: 'Kota Adm. Jakarta Pusat' },
@@ -1713,6 +1733,94 @@ function toggleMapBoundaries() {
     }
 }
 
+let mapFilterScrollTicking = false;
+
+function updateMapFilterFloatingState() {
+    if (spotActiveTab !== 'map') {
+        if (mapFilterIsFloating) {
+            mapFilterIsFloating = false;
+            mapFilterPinnedOpen = false;
+            syncMapFilterFloatingUI();
+        }
+        return;
+    }
+    const card = document.getElementById('mapFilterCard');
+    if (!card) return;
+
+    const topThreshold = window.innerWidth >= 1024 ? 12 : 70;
+    const rect = card.getBoundingClientRect();
+    const shouldFloat = rect.top < topThreshold;
+
+    if (shouldFloat !== mapFilterIsFloating) {
+        mapFilterIsFloating = shouldFloat;
+        if (!shouldFloat) {
+            mapFilterPinnedOpen = false;
+        }
+        syncMapFilterFloatingUI();
+    }
+}
+
+function initMapFilterFloatingObserver() {
+    if (!mapFilterObserver) {
+        const onScrollOrResize = () => {
+            if (mapFilterScrollTicking) return;
+            mapFilterScrollTicking = true;
+            requestAnimationFrame(() => {
+                mapFilterScrollTicking = false;
+                updateMapFilterFloatingState();
+            });
+        };
+        window.addEventListener('scroll', onScrollOrResize, { passive: true });
+        window.addEventListener('resize', onScrollOrResize, { passive: true });
+        mapFilterObserver = true;
+    }
+    updateMapFilterFloatingState();
+}
+
+function syncMapFilterFloatingUI(visibleCount = null) {
+    const card = document.getElementById('mapFilterCard');
+    const overlay = document.getElementById('mapFilterFloatingOverlay');
+    const expanded = document.getElementById('mapFilterFloatingExpanded');
+    const btnLabel = document.getElementById('btnToggleMapFilterExpandLabel');
+    const btnIcon = document.getElementById('btnToggleMapFilterExpandIcon');
+    const sumStatus = document.getElementById('mapFilterSummaryStatus');
+    const sumKab = document.getElementById('mapFilterSummaryKab');
+    const sumCount = document.getElementById('mapFilterSummaryCount');
+
+    if (sumStatus) {
+        sumStatus.textContent = mapActiveStatus === 'darurat'
+            ? 'Darurat (Siaga)'
+            : (mapActiveStatus === 'siaga_waspada' ? 'Siaga & Waspada' : 'Semua Titik');
+    }
+    if (sumKab) {
+        const kabMatch = KAB_CLUSTER_CENTERS.find(c => isWilayahMatch(c.key, mapActiveKab));
+        sumKab.textContent = (!mapActiveKab || mapActiveKab === 'SEMUA')
+            ? 'Semua Kabupaten'
+            : (kabMatch ? `Jakarta ${kabMatch.short}` : mapActiveKab);
+    }
+    if (sumCount) {
+        const countVal = visibleCount !== null
+            ? visibleCount
+            : (document.getElementById('mapSpotsCount')?.textContent || '0');
+        sumCount.textContent = `${countVal} titik`;
+    }
+
+    const showOverlay = spotActiveTab === 'map' && mapFilterIsFloating;
+    if (card) {
+        card.classList.toggle('opacity-0', showOverlay);
+        card.classList.toggle('pointer-events-none', showOverlay);
+    }
+    if (overlay) overlay.classList.toggle('hidden', !showOverlay);
+    if (expanded) expanded.classList.toggle('hidden', !(showOverlay && mapFilterPinnedOpen));
+    if (btnLabel) btnLabel.textContent = mapFilterPinnedOpen ? 'Tutup' : 'Buka Filter';
+    if (btnIcon) btnIcon.classList.toggle('rotate-180', mapFilterPinnedOpen);
+}
+
+function toggleMapFilterExpand() {
+    mapFilterPinnedOpen = !mapFilterPinnedOpen;
+    syncMapFilterFloatingUI();
+}
+
 function switchSpotTab(tab) {
     spotActiveTab = tab === 'map' ? 'map' : 'list';
     const listWrap = document.getElementById('spotTabList');
@@ -1731,9 +1839,14 @@ function switchSpotTab(tab) {
     });
 
     if (spotActiveTab === 'map') {
+        initMapFilterFloatingObserver();
         initOrUpdateKedaruratanMap();
         setTimeout(() => kedaruratanMap?.invalidateSize(), 60);
+    } else {
+        mapFilterIsFloating = false;
+        mapFilterPinnedOpen = false;
     }
+    syncMapFilterFloatingUI();
 }
 
 function filterMapByKabupaten(kab) {
@@ -1929,6 +2042,7 @@ function renderKedaruratanMapMarkers() {
 
     const countEl = document.getElementById('mapSpotsCount');
     if (countEl) countEl.textContent = visibleSpots.length;
+    syncMapFilterFloatingUI(visibleSpots.length);
 
     const emptyEl = document.getElementById('kedaruratanMapEmpty');
     if (emptyEl) emptyEl.classList.toggle('hidden', visibleSpots.length > 0);
@@ -2152,7 +2266,7 @@ function handleSimpanLaporan(e) {
     const wilayah = selectedOpt?.dataset?.wil || 'DKI Jakarta';
     const tonase = document.getElementById('lap_tonase').value;
     const ritase = document.getElementById('lap_ritase').value;
-    const petugas = document.getElementById('lap_petugas').value;
+    const petugas = (document.getElementById('lap_petugas')?.value || '').trim();
     const kondisi = document.getElementById('lap_kondisi')?.value || 'Normal';
     const catatan = document.getElementById('lap_catatan')?.value || 'Observasi rutin badan air';
 
@@ -2288,9 +2402,10 @@ function handleSimpanLaporan(e) {
                 if (delAdmBtn) delAdmBtn.setAttribute('onclick', `adminHapusLaporan('${realId}')`);
             }
         }
-    }).catch(() => {});
+    }).catch(() => { });
 
     e.target.reset();
+    if (typeof onLapKotaChange === 'function') onLapKotaChange();
     showToast('Laporan observasi berhasil dikirim dan tersimpan!', 'check');
 }
 
@@ -2319,7 +2434,7 @@ function hapusLaporanPetugas(id) {
                 'X-CSRF-TOKEN': getCsrfToken(),
                 'Accept': 'application/json'
             }
-        }).catch(() => {});
+        }).catch(() => { });
 
         showToast(`Laporan #LAP-${id} berhasil dihapus!`, 'check');
     }
@@ -2392,7 +2507,7 @@ function handleUpdateLaporan(e) {
             ritase: ritase,
             catatan: catatan
         })
-    }).catch(() => {});
+    }).catch(() => { });
 
     closeModal('modalEditLaporan');
     showToast(`Laporan #${id} berhasil diperbarui!`, 'check');
@@ -2859,7 +2974,7 @@ function handleAdminTambahLokasi(e) {
                 localStorage.setItem(STORAGE_ADDED_SPOTS_KEY, JSON.stringify(list));
             }
         }
-    }).catch(() => {});
+    }).catch(() => { });
 
     // Update total counter
     const totalEl = document.getElementById('adminTotalSpots');
@@ -3011,7 +3126,7 @@ function handleAdminUpdateLokasi(e) {
             lat: parseFloat(lat) || -6.2088,
             lng: parseFloat(lng) || 106.8361
         })
-    }).catch(() => {});
+    }).catch(() => { });
 
     closeModal('modalEditLokasi');
     showToast(`Data lokasi #${id} "${nama}" berhasil diupdate!`, 'check');
@@ -3053,7 +3168,7 @@ function executeHapusMasterLokasi() {
                 'X-CSRF-TOKEN': getCsrfToken(),
                 'Accept': 'application/json'
             }
-        }).catch(() => {});
+        }).catch(() => { });
 
         closeModal('modalHapusLokasi');
         showToast(`Lokasi #${deleteSpotId} berhasil dihapus dari master data!`, 'check');
@@ -3090,7 +3205,7 @@ function adminVerifikasiLaporan(id) {
             'X-CSRF-TOKEN': getCsrfToken(),
             'Accept': 'application/json'
         }
-    }).catch(() => {});
+    }).catch(() => { });
 
     showToast(`Laporan #LAP-${id} telah diverifikasi Admin!`, 'check');
 }
@@ -3172,7 +3287,7 @@ function handleAdminUpdateLaporan(e) {
             status: status,
             catatan: catatan
         })
-    }).catch(() => {});
+    }).catch(() => { });
 
     closeModal('modalAdminEditLaporan');
     showToast(`Koreksi data laporan #LAP-${id} berhasil disimpan!`, 'check');
@@ -3203,7 +3318,7 @@ function adminHapusLaporan(id) {
                 'X-CSRF-TOKEN': getCsrfToken(),
                 'Accept': 'application/json'
             }
-        }).catch(() => {});
+        }).catch(() => { });
 
         showToast(`Laporan #LAP-${id} berhasil dihapus oleh Admin!`, 'check');
     }
@@ -3372,26 +3487,33 @@ function adminFilterPetugas() {
 }
 
 function syncLapPetugasSelect(nama, posko, action = 'add', oldNama = null) {
-    const sel = document.getElementById('lap_petugas');
-    if (!sel) return;
-    if (action === 'add' && nama) {
-        if (!Array.from(sel.options).some(o => o.value === nama)) {
-            const opt = document.createElement('option');
-            opt.value = nama;
-            opt.textContent = `${nama} (${posko || 'Posko UPK BA'})`;
-            sel.appendChild(opt);
+    const selQuick = document.getElementById('lap_petugas_quick');
+    const dataList = document.getElementById('lap_petugas_list');
+    const targets = [selQuick, dataList].filter(Boolean);
+    if (targets.length === 0) return;
+
+    targets.forEach(container => {
+        const isDatalist = container.tagName === 'DATALIST';
+        const opts = Array.from(container.options);
+        if (action === 'add' && nama) {
+            if (!opts.some(o => o.value === nama)) {
+                const opt = document.createElement('option');
+                opt.value = nama;
+                opt.textContent = isDatalist ? (posko || 'Posko UPK BA') : `${nama} (${posko || 'Posko UPK BA'})`;
+                container.appendChild(opt);
+            }
+        } else if (action === 'update' && oldNama) {
+            const target = opts.find(o => o.value === oldNama);
+            if (target) {
+                target.value = nama;
+                target.textContent = isDatalist ? (posko || 'Posko UPK BA') : `${nama} (${posko || 'Posko UPK BA'})`;
+            }
+        } else if (action === 'delete' && nama) {
+            opts.forEach(o => {
+                if (o.value === nama) o.remove();
+            });
         }
-    } else if (action === 'update' && oldNama) {
-        const target = Array.from(sel.options).find(o => o.value === oldNama);
-        if (target) {
-            target.value = nama;
-            target.textContent = `${nama} (${posko || 'Posko UPK BA'})`;
-        }
-    } else if (action === 'delete' && nama) {
-        Array.from(sel.options).forEach(o => {
-            if (o.value === nama) o.remove();
-        });
-    }
+    });
 }
 
 function handleAdminTambahPetugas(e) {
@@ -3440,7 +3562,7 @@ function handleAdminTambahPetugas(e) {
                 }
             }
         }
-    }).catch(() => {});
+    }).catch(() => { });
 
     closeModal('modalTambahPetugas');
     showToast(`Petugas baru "${nama}" (${id}) berhasil ditambahkan!`, 'check');
@@ -3523,7 +3645,7 @@ function handleAdminUpdatePetugas(e) {
             status: status,
             tugas_aktif: tugas
         })
-    }).catch(() => {});
+    }).catch(() => { });
 
     closeModal('modalEditPetugas');
     showToast(`Data petugas "${nama}" (${id}) berhasil diupdate!`, 'check');
@@ -3558,7 +3680,7 @@ function executeHapusPetugas() {
                 'X-CSRF-TOKEN': getCsrfToken(),
                 'Accept': 'application/json'
             }
-        }).catch(() => {});
+        }).catch(() => { });
 
         addLocalDeletedPetugas(deletePetugasId);
         closeModal('modalHapusPetugas');
@@ -3625,17 +3747,98 @@ function populateSpotSelects(target = 'all') {
     }
 
     if (target === 'all' || target === 'lap') {
-        const selLap = document.getElementById('lap_titik');
-        if (selLap && selLap.options.length <= 1) {
-            const frag = document.createDocumentFragment();
-            SIPEKA_ALL_SPOTS.forEach(spot => {
-                const opt = document.createElement('option');
-                opt.value = spot.lps;
-                opt.textContent = `${spot.lps} (${spot.kab || spot.wilayah_grup})`;
-                frag.appendChild(opt);
-            });
-            selLap.appendChild(frag);
+        onLapKotaChange();
+    }
+}
+
+function onLapKotaChange() {
+    const selKota = document.getElementById('lap_kota');
+    const selKec = document.getElementById('lap_kecamatan');
+    if (!selKec) return;
+
+    const kota = selKota ? selKota.value : '';
+    if (!kota) {
+        selKec.disabled = true;
+        selKec.innerHTML = '<option value="">-- Pilih Kota Terlebih Dahulu --</option>';
+        filterLapSpotOptions();
+        return;
+    }
+
+    selKec.disabled = false;
+    const kecSet = new Set();
+    SIPEKA_ALL_SPOTS.forEach(spot => {
+        if (!isWilayahMatch(spot.kab || spot.wilayah_grup, kota)) return;
+        const kec = String(spot.kec || '').trim();
+        if (kec) kecSet.add(kec.toUpperCase());
+    });
+
+    const sortedKecs = Array.from(kecSet).sort();
+    selKec.innerHTML = '<option value="">-- Semua Kecamatan --</option>';
+    const frag = document.createDocumentFragment();
+    sortedKecs.forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = k.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+        frag.appendChild(opt);
+    });
+    selKec.appendChild(frag);
+
+    filterLapSpotOptions();
+}
+
+function onLapKecamatanChange() {
+    filterLapSpotOptions();
+}
+
+function filterLapSpotOptions() {
+    const selKota = document.getElementById('lap_kota');
+    const selKec = document.getElementById('lap_kecamatan');
+    const searchEl = document.getElementById('lap_titik_search');
+    const selLap = document.getElementById('lap_titik');
+    const countEl = document.getElementById('lap_titik_count');
+    if (!selLap || SIPEKA_ALL_SPOTS.length === 0) return;
+
+    const kota = selKota ? selKota.value : '';
+    const kec = selKec ? selKec.value.toUpperCase() : '';
+    const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+
+    const filtered = SIPEKA_ALL_SPOTS.filter(spot => {
+        if (kota && !isWilayahMatch(spot.kab || spot.wilayah_grup, kota)) return false;
+        if (kec && String(spot.kec || '').trim().toUpperCase() !== kec) return false;
+        if (q) {
+            const haystack = `${spot.lps || ''} ${spot.kel || ''} ${spot.kec || ''} ${spot.kab || ''}`.toLowerCase();
+            if (!haystack.includes(q)) return false;
         }
+        return true;
+    });
+
+    if (countEl) countEl.textContent = `${filtered.length} titik`;
+
+    const prevVal = selLap.value;
+    selLap.innerHTML = '';
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = filtered.length > 0
+        ? `-- Pilih Titik Lokasi (${filtered.length} tersedia) --`
+        : '-- Tidak ada titik yang cocok --';
+    selLap.appendChild(defaultOpt);
+
+    const frag = document.createDocumentFragment();
+    filtered.forEach(spot => {
+        const opt = document.createElement('option');
+        opt.value = spot.lps;
+        opt.dataset.id = spot.id_spot;
+        opt.dataset.wil = spot.wilayah_grup || spot.kab || 'DKI Jakarta';
+        const kecTxt = spot.kec ? `${spot.kec} · ` : '';
+        opt.textContent = `${spot.lps} (${kecTxt}${spot.kab || spot.wilayah_grup})`;
+        frag.appendChild(opt);
+    });
+    selLap.appendChild(frag);
+
+    if (prevVal && filtered.some(s => s.lps === prevVal)) {
+        selLap.value = prevVal;
+    } else if (filtered.length === 1 && q) {
+        selLap.value = filtered[0].lps;
     }
 }
 
@@ -3692,6 +3895,10 @@ window.filterMapByKabupaten = filterMapByKabupaten;
 window.filterMapByStatus = filterMapByStatus;
 window.resetKedaruratanMapView = resetKedaruratanMapView;
 window.toggleMapBoundaries = toggleMapBoundaries;
+window.toggleMapFilterExpand = toggleMapFilterExpand;
+window.onLapKotaChange = onLapKotaChange;
+window.onLapKecamatanChange = onLapKecamatanChange;
+window.filterLapSpotOptions = filterLapSpotOptions;
 window.drawR = drawR;
 window.drawP = drawP;
 window.go = go;

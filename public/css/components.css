@@ -143,19 +143,19 @@ button:not(:disabled):active,
     stroke: var(--acc);
 }
 
-/* High-performance Navigation & Modals (tanpa backdrop-filter berat saat scroll) */
-.glass-sidebar {
-    background: color-mix(in srgb, var(--panel) 96%, transparent);
+/* Solid Navigation & Modals (tanpa glassmorphism/backdrop-filter) */
+.glass-sidebar,
+.glass-header-mobile,
+.glass-nav-bottom {
+    background: var(--panel);
 }
 
 .glass-header-mobile {
     padding-top: max(0.75rem, env(safe-area-inset-top));
-    background: color-mix(in srgb, var(--panel) 96%, transparent);
 }
 
 .glass-nav-bottom {
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-    background: color-mix(in srgb, var(--panel) 97%, transparent);
 }
 
 .modal-backdrop-blur {
@@ -165,7 +165,7 @@ button:not(:disabled):active,
 /* High-contrast floating chart tooltip & dark toast */
 .chart-tooltip,
 .toast-dark {
-    background-color: rgba(20, 33, 28, 0.96);
+    background-color: #14211C;
     color: #FBFCFA;
     border: 1px solid rgba(255, 255, 255, 0.16);
 }

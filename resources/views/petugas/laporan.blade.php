@@ -22,12 +22,41 @@
                 <p class="text-xs text-mut mb-5">Masukkan data hasil observasi dan penimbangan ritase.</p>
 
                 <form id="formInputLaporan" onsubmit="handleSimpanLaporan(event)" class="space-y-4">
-                    <div>
-                        <label for="lap_titik" class="block text-xs font-bold text-ink mb-1.5">Pilih Titik Lokasi / LPS</label>
+                    <!-- 1. Pilih Kota Jakarta dulu, baru 2. Pilih Kecamatan -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="lap_kota" class="block text-xs font-bold text-ink mb-1.5">1. Pilih Kota Jakarta</label>
+                            <select id="lap_kota" onchange="onLapKotaChange()" class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                                <option value="">-- Pilih Kota Jakarta --</option>
+                                <option value="JAKARTA PUSAT">Jakarta Pusat</option>
+                                <option value="JAKARTA UTARA">Jakarta Utara</option>
+                                <option value="JAKARTA BARAT">Jakarta Barat</option>
+                                <option value="JAKARTA SELATAN">Jakarta Selatan</option>
+                                <option value="JAKARTA TIMUR">Jakarta Timur</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="lap_kecamatan" class="block text-xs font-bold text-ink mb-1.5">2. Pilih Kecamatan</label>
+                            <select id="lap_kecamatan" disabled onchange="onLapKecamatanChange()" class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none disabled:opacity-55 disabled:cursor-not-allowed">
+                                <option value="">-- Pilih Kota Terlebih Dahulu --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 3. Cari & Pilih Titik Lokasi / LPS -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="lap_titik" class="block text-xs font-bold text-ink">3. Cari &amp; Pilih Titik Lokasi / LPS</label>
+                            <span id="lap_titik_count" class="text-[10px] font-bold text-mut px-2 py-0.5 rounded-full bg-surface border border-line num">{{ $totalSpots }} titik</span>
+                        </div>
+                        <div class="relative">
+                            <svg class="absolute left-3.5 top-2.5 w-4 h-4 text-mut pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                            <input type="text" id="lap_titik_search" oninput="filterLapSpotOptions()" placeholder="Cari nama kali, saluran PHB, atau kelurahan..." class="w-full pl-9 pr-3.5 py-2 text-xs rounded-2xl bg-surface border border-line text-ink placeholder:text-mut/70 focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                        </div>
                         <select id="lap_titik" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
                             <option value="">-- Pilih Titik Kali/Sungai ({{ $totalSpots }} titik) --</option>
                             @foreach($sampleSpots as $s)
-                                <option value="{{ $s->lps }}" data-id="{{ $s->id_spot }}" data-wil="{{ $s->wilayah_grup }}">{{ $s->lps }} ({{ $s->wilayah_grup }})</option>
+                                <option value="{{ $s->lps }}" data-id="{{ $s->id_spot }}" data-wil="{{ $s->wilayah_grup }}">{{ $s->lps }} ({{ $s->kec ? $s->kec . ' · ' : '' }}{{ $s->wilayah_grup }})</option>
                             @endforeach
                         </select>
                     </div>
@@ -43,9 +72,16 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label for="lap_petugas" class="block text-xs font-bold text-ink mb-1.5">Petugas Pelapor</label>
-                        <select id="lap_petugas" required class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                    <div class="space-y-2">
+                        <label for="lap_petugas" class="block text-xs font-bold text-ink">Petugas Pelapor</label>
+                        <input type="text" id="lap_petugas" list="lap_petugas_list" required placeholder="Ketik nama sendiri atau pilih di bawah..." class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink placeholder:text-mut/70 focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                        <datalist id="lap_petugas_list">
+                            @foreach($samplePetugas as $p)
+                                <option value="{{ $p->nama ?? $p['nama'] }}">{{ $p->posko ?? $p['posko'] }}</option>
+                            @endforeach
+                        </datalist>
+                        <select id="lap_petugas_quick" onchange="if(this.value){ document.getElementById('lap_petugas').value = this.value; }" class="w-full px-3 py-2 text-xs rounded-xl bg-surface/60 border border-line text-mut focus:border-acc focus:text-ink transition outline-none">
+                            <option value="">-- Atau pilih cepat dari daftar petugas --</option>
                             @foreach($samplePetugas as $p)
                                 <option value="{{ $p->nama ?? $p['nama'] }}">{{ $p->nama ?? $p['nama'] }} ({{ $p->posko ?? $p['posko'] }})</option>
                             @endforeach

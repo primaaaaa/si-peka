@@ -55,7 +55,7 @@
     @include('auth.login-modal')
 
     <!-- Glassmorphic Toast Notification -->
-    <div id="toast" class="toast-dark fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[10000] transform translate-y-12 opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#14211C]/95 backdrop-blur-md text-[#FBFCFA] shadow-2xl text-xs sm:text-sm font-semibold border border-white/15">
+    <div id="toast" class="toast-dark fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[10000] transform translate-y-12 opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#14211C] text-[#FBFCFA] shadow-2xl text-xs sm:text-sm font-semibold border border-white/15">
         <span id="toastIcon" class="shrink-0"></span>
         <span id="toastMsg">Notifikasi</span>
     </div>
