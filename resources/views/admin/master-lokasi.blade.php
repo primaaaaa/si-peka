@@ -2,11 +2,6 @@
 <section id="v-master-lokasi" class="view space-y-6">
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div class="max-w-2xl">
-            <div class="flex items-center gap-2 mb-2">
-                <span class="text-[11px] font-bold text-acc px-2.5 py-0.5 rounded-lg bg-acc/10 border border-acc/20 tracking-normal">
-                    Panel Administrator
-                </span>
-            </div>
             <h1 class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl leading-tight text-ink tracking-tight">
                 Master Data Titik Lokasi Aliran Sungai & LPS
             </h1>

@@ -1,11 +1,6 @@
 <!-- ============ VIEW: LAPORAN OBSERVASI / PENGANGKUTAN ============ -->
 <section id="v-laporan" class="view space-y-6">
     <div class="max-w-2xl">
-        <div class="flex items-center gap-2 mb-2">
-            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 tracking-normal">
-                Pencatatan Lapangan Petugas
-            </span>
-        </div>
         <h1 class="font-head font-extrabold text-2xl sm:text-3xl lg:text-4xl leading-tight text-ink tracking-tight">
             Laporan Lapangan Petugas UPK BA
         </h1>
@@ -91,20 +86,37 @@
                         </div>
                     </div>
 
-                    <div class="space-y-2">
-                        <label for="lap_petugas" class="block text-xs font-bold text-ink">Petugas Pelapor</label>
-                        <input type="text" id="lap_petugas" list="lap_petugas_list" required placeholder="Ketik nama sendiri atau pilih di bawah..." class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink placeholder:text-mut/70 focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
-                        <datalist id="lap_petugas_list">
-                            @foreach($samplePetugas as $p)
-                                <option value="{{ $p->nama ?? $p['nama'] }}">{{ $p->posko ?? $p['posko'] }}</option>
-                            @endforeach
-                        </datalist>
-                        <select id="lap_petugas_quick" onchange="if(this.value){ document.getElementById('lap_petugas').value = this.value; }" class="w-full px-3 py-2 text-xs rounded-xl bg-surface/60 border border-line text-mut focus:border-acc focus:text-ink transition outline-none">
-                            <option value="">-- Atau pilih cepat dari daftar petugas --</option>
-                            @foreach($samplePetugas as $p)
-                                <option value="{{ $p->nama ?? $p['nama'] }}">{{ $p->nama ?? $p['nama'] }} ({{ $p->posko ?? $p['posko'] }})</option>
-                            @endforeach
-                        </select>
+                    <!-- Petugas Pelapor (Searchable Dropdown + Enter nama sendiri) -->
+                    <div class="space-y-1.5" id="lap_petugas_combobox">
+                        <label for="lap_petugas_trigger" class="block text-xs font-bold text-ink">Petugas Pelapor</label>
+                        <input type="hidden" id="lap_petugas" value="">
+                        <div class="relative">
+                            <button type="button" id="lap_petugas_trigger" onclick="toggleLapPetugasDropdown()" aria-haspopup="listbox" aria-expanded="false"
+                                class="w-full px-3.5 py-2.5 text-left text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink hover:border-acc/60 focus:border-acc focus:ring-1 focus:ring-acc transition outline-none flex items-center justify-between gap-2">
+                                <span id="lap_petugas_display" class="truncate text-mut">-- Pilih atau Ketik Nama Petugas --</span>
+                                <svg id="lap_petugas_chevron" class="w-4 h-4 text-mut shrink-0 transition-transform duration-150" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+
+                            <div id="lap_petugas_dropdown" class="hidden absolute left-0 right-0 mt-1.5 z-40 rounded-2xl bg-[#FBFCFA] border border-line shadow-xl overflow-hidden">
+                                <div class="p-2 border-b border-line bg-surface">
+                                    <div class="relative">
+                                        <svg class="absolute left-3 top-2.5 w-3.5 h-3.5 text-mut pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                        <input type="text" id="lap_petugas_search" oninput="filterLapPetugasOptions()" onkeydown="handleLapPetugasSearchKeydown(event)" placeholder="Cari nama petugas atau ketik nama sendiri lalu Enter..."
+                                            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-[#FBFCFA] border border-line text-ink placeholder:text-mut/70 focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                                    </div>
+                                </div>
+                                <div id="lap_petugas_list" role="listbox" class="max-h-56 overflow-y-auto divide-y divide-line/50">
+                                    @foreach($samplePetugas as $p)
+                                        <button type="button" data-nama="{{ $p->nama ?? $p['nama'] }}" data-posko="{{ $p->posko ?? $p['posko'] }}"
+                                            onclick="selectLapPetugasOption('{{ addslashes($p->nama ?? $p['nama']) }}')"
+                                            class="lap-petugas-opt w-full text-left px-3.5 py-2.5 hover:bg-surface transition flex flex-col gap-0.5">
+                                            <span class="text-xs font-bold text-ink">{{ $p->nama ?? $p['nama'] }}</span>
+                                            <span class="text-[11px] text-mut">{{ $p->posko ?? $p['posko'] }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div>

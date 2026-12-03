@@ -2272,6 +2272,11 @@ function handleSimpanLaporan(e) {
     const tonase = document.getElementById('lap_tonase').value;
     const ritase = document.getElementById('lap_ritase').value;
     const petugas = (document.getElementById('lap_petugas')?.value || '').trim();
+    if (!petugas) {
+        showToast('Pilih atau ketik nama petugas pelapor terlebih dahulu!', 'warn');
+        toggleLapPetugasDropdown(true);
+        return;
+    }
     const kondisi = document.getElementById('lap_kondisi')?.value || 'Normal';
     const catatan = document.getElementById('lap_catatan')?.value || 'Observasi rutin badan air';
 
@@ -2411,6 +2416,7 @@ function handleSimpanLaporan(e) {
 
     e.target.reset();
     if (typeof clearLapSpotSelection === 'function') clearLapSpotSelection();
+    if (typeof clearLapPetugasSelection === 'function') clearLapPetugasSelection();
     if (typeof onLapKotaChange === 'function') onLapKotaChange();
     showToast('Laporan observasi berhasil dikirim dan tersimpan!', 'check');
 }
@@ -3492,34 +3498,172 @@ function adminFilterPetugas() {
     });
 }
 
-function syncLapPetugasSelect(nama, posko, action = 'add', oldNama = null) {
-    const selQuick = document.getElementById('lap_petugas_quick');
-    const dataList = document.getElementById('lap_petugas_list');
-    const targets = [selQuick, dataList].filter(Boolean);
-    if (targets.length === 0) return;
+let SIPEKA_LAP_PETUGAS_LIST = null;
 
-    targets.forEach(container => {
-        const isDatalist = container.tagName === 'DATALIST';
-        const opts = Array.from(container.options);
-        if (action === 'add' && nama) {
-            if (!opts.some(o => o.value === nama)) {
-                const opt = document.createElement('option');
-                opt.value = nama;
-                opt.textContent = isDatalist ? (posko || 'Posko UPK BA') : `${nama} (${posko || 'Posko UPK BA'})`;
-                container.appendChild(opt);
-            }
-        } else if (action === 'update' && oldNama) {
-            const target = opts.find(o => o.value === oldNama);
-            if (target) {
-                target.value = nama;
-                target.textContent = isDatalist ? (posko || 'Posko UPK BA') : `${nama} (${posko || 'Posko UPK BA'})`;
-            }
-        } else if (action === 'delete' && nama) {
-            opts.forEach(o => {
-                if (o.value === nama) o.remove();
-            });
+function getLapPetugasData() {
+    if (SIPEKA_LAP_PETUGAS_LIST === null) {
+        const listEl = document.getElementById('lap_petugas_list');
+        if (listEl) {
+            SIPEKA_LAP_PETUGAS_LIST = Array.from(listEl.querySelectorAll('.lap-petugas-opt')).map(btn => ({
+                nama: btn.dataset.nama || '',
+                posko: btn.dataset.posko || 'Posko UPK BA',
+            })).filter(p => p.nama);
+        } else {
+            SIPEKA_LAP_PETUGAS_LIST = [];
         }
-    });
+    }
+    return SIPEKA_LAP_PETUGAS_LIST;
+}
+
+function toggleLapPetugasDropdown(forceOpen = null) {
+    const dropdown = document.getElementById('lap_petugas_dropdown');
+    const trigger = document.getElementById('lap_petugas_trigger');
+    const chevron = document.getElementById('lap_petugas_chevron');
+    const searchEl = document.getElementById('lap_petugas_search');
+    if (!dropdown) return;
+
+    const isCurrentlyOpen = !dropdown.classList.contains('hidden');
+    const nextOpen = forceOpen !== null ? Boolean(forceOpen) : !isCurrentlyOpen;
+
+    dropdown.classList.toggle('hidden', !nextOpen);
+    if (trigger) trigger.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    if (chevron) chevron.classList.toggle('rotate-180', nextOpen);
+
+    if (nextOpen) {
+        filterLapPetugasOptions();
+        setTimeout(() => searchEl?.focus(), 20);
+    }
+}
+
+function selectLapPetugasOption(nama) {
+    const inputPetugas = document.getElementById('lap_petugas');
+    const displayEl = document.getElementById('lap_petugas_display');
+    const cleanNama = (nama || '').trim();
+
+    if (inputPetugas) inputPetugas.value = cleanNama;
+    if (displayEl) {
+        displayEl.textContent = cleanNama || '-- Pilih atau Ketik Nama Petugas --';
+        displayEl.classList.toggle('text-mut', !cleanNama);
+        displayEl.classList.toggle('text-ink', Boolean(cleanNama));
+        displayEl.classList.toggle('font-semibold', Boolean(cleanNama));
+    }
+    toggleLapPetugasDropdown(false);
+}
+
+function clearLapPetugasSelection() {
+    selectLapPetugasOption('');
+    const searchEl = document.getElementById('lap_petugas_search');
+    if (searchEl) searchEl.value = '';
+}
+
+function handleLapPetugasSearchKeydown(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const qRaw = (e.target?.value || '').trim();
+    if (!qRaw) return;
+
+    const data = getLapPetugasData();
+    const qLower = qRaw.toLowerCase();
+    const exactMatch = data.find(p => p.nama.toLowerCase() === qLower);
+    if (exactMatch) {
+        selectLapPetugasOption(exactMatch.nama);
+        return;
+    }
+
+    const filtered = data.filter(p => `${p.nama} ${p.posko}`.toLowerCase().includes(qLower));
+    if (filtered.length === 1) {
+        selectLapPetugasOption(filtered[0].nama);
+    } else {
+        selectLapPetugasOption(qRaw);
+    }
+}
+
+function filterLapPetugasOptions() {
+    const searchEl = document.getElementById('lap_petugas_search');
+    const listEl = document.getElementById('lap_petugas_list');
+    const currentVal = document.getElementById('lap_petugas')?.value || '';
+    if (!listEl) return;
+
+    const data = getLapPetugasData();
+    const qRaw = (searchEl ? searchEl.value : '').trim();
+    const qLower = qRaw.toLowerCase();
+
+    const filtered = qLower
+        ? data.filter(p => `${p.nama} ${p.posko}`.toLowerCase().includes(qLower))
+        : data;
+
+    listEl.innerHTML = '';
+    const frag = document.createDocumentFragment();
+
+    const hasExact = qRaw && data.some(p => p.nama.toLowerCase() === qLower);
+    if (qRaw && !hasExact) {
+        const customBtn = document.createElement('button');
+        customBtn.type = 'button';
+        customBtn.className = 'w-full text-left px-3.5 py-2.5 bg-acc/8 hover:bg-acc/15 transition flex items-center justify-between gap-2';
+        customBtn.onclick = () => selectLapPetugasOption(qRaw);
+
+        const left = document.createElement('span');
+        left.className = 'text-xs font-bold text-acc truncate';
+        left.textContent = `+ Gunakan nama: "${qRaw}"`;
+
+        const hint = document.createElement('span');
+        hint.className = 'text-[10px] font-bold text-acc/80 px-2 py-0.5 rounded-full bg-acc/10 shrink-0';
+        hint.textContent = 'Enter';
+
+        customBtn.appendChild(left);
+        customBtn.appendChild(hint);
+        frag.appendChild(customBtn);
+    }
+
+    if (filtered.length === 0 && !qRaw) {
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'px-4 py-4 text-center text-xs text-mut';
+        emptyEl.textContent = 'Belum ada daftar petugas. Ketik nama lalu tekan Enter.';
+        frag.appendChild(emptyEl);
+    } else {
+        filtered.forEach(p => {
+            const isSelected = currentVal && p.nama === currentVal;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'lap-petugas-opt w-full text-left px-3.5 py-2.5 transition flex flex-col gap-0.5 ' +
+                (isSelected ? 'bg-acc/10 text-acc' : 'hover:bg-surface text-ink');
+            btn.dataset.nama = p.nama;
+            btn.dataset.posko = p.posko;
+            btn.onclick = () => selectLapPetugasOption(p.nama);
+
+            const title = document.createElement('span');
+            title.className = 'text-xs font-bold ' + (isSelected ? 'text-acc' : 'text-ink');
+            title.textContent = p.nama;
+
+            const sub = document.createElement('span');
+            sub.className = 'text-[11px] text-mut';
+            sub.textContent = p.posko;
+
+            btn.appendChild(title);
+            btn.appendChild(sub);
+            frag.appendChild(btn);
+        });
+    }
+
+    listEl.appendChild(frag);
+}
+
+function syncLapPetugasSelect(nama, posko, action = 'add', oldNama = null) {
+    const data = getLapPetugasData();
+    if (action === 'add' && nama) {
+        if (!data.some(p => p.nama === nama)) {
+            data.push({ nama, posko: posko || 'Posko UPK BA' });
+        }
+    } else if (action === 'update' && oldNama) {
+        const target = data.find(p => p.nama === oldNama);
+        if (target) {
+            target.nama = nama;
+            target.posko = posko || 'Posko UPK BA';
+        }
+    } else if (action === 'delete' && nama) {
+        SIPEKA_LAP_PETUGAS_LIST = data.filter(p => p.nama !== nama);
+    }
+    filterLapPetugasOptions();
 }
 
 function handleAdminTambahPetugas(e) {
@@ -3945,15 +4089,22 @@ document.addEventListener('DOMContentLoaded', () => {
     // Preload semua titik secara non-blocking di background agar filter wilayah & pencarian langsung instan (0ms)
     setTimeout(() => ensureAllSpotsLoaded(), 200);
 
-    // Tutup dropdown PHB saat klik di luar combobox atau tekan Escape
+    // Tutup dropdown PHB & Petugas saat klik di luar combobox atau tekan Escape
     document.addEventListener('click', e => {
-        const combobox = document.getElementById('lap_titik_combobox');
-        if (combobox && !combobox.contains(e.target)) {
+        const spotCombobox = document.getElementById('lap_titik_combobox');
+        if (spotCombobox && !spotCombobox.contains(e.target)) {
             toggleLapTitikDropdown(false);
+        }
+        const petugasCombobox = document.getElementById('lap_petugas_combobox');
+        if (petugasCombobox && !petugasCombobox.contains(e.target)) {
+            toggleLapPetugasDropdown(false);
         }
     });
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') toggleLapTitikDropdown(false);
+        if (e.key === 'Escape') {
+            toggleLapTitikDropdown(false);
+            toggleLapPetugasDropdown(false);
+        }
     });
 });
 
@@ -3974,6 +4125,11 @@ window.filterLapSpotOptions = filterLapSpotOptions;
 window.toggleLapTitikDropdown = toggleLapTitikDropdown;
 window.selectLapSpotOption = selectLapSpotOption;
 window.clearLapSpotSelection = clearLapSpotSelection;
+window.toggleLapPetugasDropdown = toggleLapPetugasDropdown;
+window.selectLapPetugasOption = selectLapPetugasOption;
+window.clearLapPetugasSelection = clearLapPetugasSelection;
+window.filterLapPetugasOptions = filterLapPetugasOptions;
+window.handleLapPetugasSearchKeydown = handleLapPetugasSearchKeydown;
 window.drawR = drawR;
 window.drawP = drawP;
 window.go = go;
