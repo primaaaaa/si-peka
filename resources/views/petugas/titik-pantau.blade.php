@@ -222,22 +222,27 @@
                     <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 text-white">-</span>
                 </button>
                 <button type="button" onclick="filterMapByKabupaten('JAKARTA PUSAT')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA PUSAT">
+                    <span class="map-kab-dot w-2.5 h-2.5 rounded-full shrink-0" style="background:#2563EB"></span>
                     <span>Jakarta Pusat</span>
                     <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
                 </button>
                 <button type="button" onclick="filterMapByKabupaten('JAKARTA UTARA')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA UTARA">
+                    <span class="map-kab-dot w-2.5 h-2.5 rounded-full shrink-0" style="background:#0D9488"></span>
                     <span>Jakarta Utara</span>
                     <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
                 </button>
                 <button type="button" onclick="filterMapByKabupaten('JAKARTA BARAT')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA BARAT">
+                    <span class="map-kab-dot w-2.5 h-2.5 rounded-full shrink-0" style="background:#9333EA"></span>
                     <span>Jakarta Barat</span>
                     <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
                 </button>
                 <button type="button" onclick="filterMapByKabupaten('JAKARTA SELATAN')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA SELATAN">
+                    <span class="map-kab-dot w-2.5 h-2.5 rounded-full shrink-0" style="background:#DB2777"></span>
                     <span>Jakarta Selatan</span>
                     <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
                 </button>
                 <button type="button" onclick="filterMapByKabupaten('JAKARTA TIMUR')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA TIMUR">
+                    <span class="map-kab-dot w-2.5 h-2.5 rounded-full shrink-0" style="background:#92400E"></span>
                     <span>Jakarta Timur</span>
                     <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-ink/10 text-ink">-</span>
                 </button>
@@ -250,7 +255,7 @@
                 <div id="kedaruratanMap" class="w-full h-[460px] sm:h-[560px] bg-surface" aria-label="Peta sebaran titik kedaruratan sampah DKI Jakarta"></div>
 
                 <!-- Overlay Loading Peta -->
-                <div id="kedaruratanMapLoading" class="hidden absolute inset-0 z-[500] bg-panel/80 backdrop-blur-xs flex flex-col items-center justify-center gap-3 text-xs sm:text-sm text-mut font-semibold">
+                <div id="kedaruratanMapLoading" class="hidden absolute inset-0 z-[500] bg-panel/85 flex flex-col items-center justify-center gap-3 text-xs sm:text-sm text-mut font-semibold">
                     <svg class="w-7 h-7 animate-spin text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                         <circle cx="12" cy="12" r="10" stroke-width="4" class="opacity-25"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
@@ -258,33 +263,50 @@
                     <span>Memuat koordinat titik kedaruratan...</span>
                 </div>
 
-                <!-- Overlay Jika Filter Menghasilkan 0 Titik -->
-                <div id="kedaruratanMapEmpty" class="hidden absolute inset-0 z-[450] bg-panel/75 backdrop-blur-xs flex flex-col items-center justify-center gap-2 p-6 text-center pointer-events-none">
-                    <span class="text-sm font-bold text-ink">Tidak ada titik yang sesuai filter pada peta</span>
-                    <span class="text-xs text-mut">Ubah pilihan kabupaten atau perluas filter status kedaruratan.</span>
+                <!-- Banner Non-Blocking Jika Filter Menghasilkan 0 Titik -->
+                <div id="kedaruratanMapEmpty" class="hidden pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-[450] px-4 py-2 rounded-2xl bg-panel/95 border border-line shadow-lg text-center max-w-[90%]">
+                    <span class="text-xs font-bold text-ink block">0 titik pantau yang sesuai filter pada wilayah ini</span>
+                    <span class="text-[11px] text-mut">Area batas administrasi tetap dapat di-hover untuk melihat detail daerah.</span>
                 </div>
             </div>
 
             <!-- Footer Legenda & Kontrol Peta -->
-            <div class="px-4 sm:px-6 py-3.5 border-t border-line bg-surface/40 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div class="flex flex-wrap items-center gap-4">
-                    <span class="inline-flex items-center gap-1.5 font-semibold text-ink">
-                        <span class="w-3 h-3 rounded-full bg-[#DC2626] ring-2 ring-[#DC2626]/30 shrink-0"></span>
-                        <span>Siaga Lonjakan (Darurat ≥ 2,2 m³)</span>
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 font-medium text-mut">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#EAB308] shrink-0"></span>
-                        <span>Waspada (1,5 – 2,19 m³)</span>
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 font-medium text-mut">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#16A34A] shrink-0"></span>
-                        <span>Normal (&lt; 1,5 m³)</span>
-                    </span>
+            <div class="px-4 sm:px-6 py-3.5 border-t border-line bg-surface/40 space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-ink">
+                            <span class="w-3 h-3 rounded-full bg-[#DC2626] ring-2 ring-[#DC2626]/30 shrink-0"></span>
+                            <span>Siaga Lonjakan (Darurat ≥ 2,2 m³)</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 font-medium text-mut">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#EAB308] shrink-0"></span>
+                            <span>Waspada (1,5 – 2,19 m³)</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 font-medium text-mut">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#16A34A] shrink-0"></span>
+                            <span>Normal (&lt; 1,5 m³)</span>
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btnToggleBoundaries" onclick="toggleMapBoundaries()" class="px-3 py-1.5 rounded-xl bg-acc/10 border border-acc/30 text-acc text-xs font-bold transition active:scale-95">
+                            Batas Wilayah: Aktif
+                        </button>
+                        <button type="button" onclick="resetKedaruratanMapView()" class="px-3 py-1.5 rounded-xl bg-panel border border-line hover:border-acc text-xs font-bold text-ink hover:text-acc transition active:scale-95">
+                            Reset Zoom DKI
+                        </button>
+                    </div>
                 </div>
 
-                <button type="button" onclick="resetKedaruratanMapView()" class="px-3 py-1.5 rounded-xl bg-panel border border-line hover:border-acc text-xs font-bold text-ink hover:text-acc transition active:scale-95">
-                    Reset Zoom DKI
-                </button>
+                <!-- Legenda Warna Batas Wilayah Kabupaten/Kota -->
+                <div class="pt-2.5 border-t border-line/60 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-mut">
+                    <span class="font-bold text-ink">Warna Batas Wilayah:</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-xs border" style="background:rgba(37,99,235,0.28);border-color:#2563EB"></span>Jakarta Pusat</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-xs border" style="background:rgba(13,148,136,0.28);border-color:#0D9488"></span>Jakarta Utara</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-xs border" style="background:rgba(147,51,234,0.28);border-color:#9333EA"></span>Jakarta Barat</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-xs border" style="background:rgba(219,39,119,0.28);border-color:#DB2777"></span>Jakarta Selatan</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-2.5 rounded-xs border" style="background:rgba(146,64,14,0.28);border-color:#92400E"></span>Jakarta Timur</span>
+                </div>
             </div>
         </div>
     </div>

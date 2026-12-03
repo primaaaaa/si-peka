@@ -35,15 +35,11 @@
 .logo-sipeka {
     display: inline-block;
     flex-shrink: 0;
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s ease;
-    animation: sipekaLogoFloat 4.5s ease-in-out infinite;
-    filter: drop-shadow(0 2px 6px rgba(20, 77, 41, 0.08));
     cursor: pointer;
 }
 .brand-lockup-card:hover .logo-sipeka,
 .logo-sipeka:hover {
-    transform: scale(1.03);
-    filter: drop-shadow(0 4px 10px rgba(232, 89, 12, 0.16));
+    transform: scale(1.02);
 }
 
 /* Crisp panel & card surfaces */
@@ -57,12 +53,11 @@
     position: relative;
     background: var(--panel);
     border: 1px solid var(--line);
-    contain: content;
-    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    contain: layout style;
+    transition: border-color 0.12s ease;
 }
 .card-lift:hover {
     border-color: color-mix(in srgb, var(--acc) 45%, var(--line));
-    box-shadow: 0 10px 24px -10px rgba(20, 33, 28, 0.08);
 }
 
 /* Smooth GPU-composited view routing */
@@ -148,31 +143,23 @@ button:not(:disabled):active,
     stroke: var(--acc);
 }
 
-/* Glassmorphism Navigation & Modals */
+/* High-performance Navigation & Modals (tanpa backdrop-filter berat saat scroll) */
 .glass-sidebar {
-    background: color-mix(in srgb, var(--panel) 86%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: color-mix(in srgb, var(--panel) 96%, transparent);
 }
 
 .glass-header-mobile {
     padding-top: max(0.75rem, env(safe-area-inset-top));
-    background: color-mix(in srgb, var(--panel) 88%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: color-mix(in srgb, var(--panel) 96%, transparent);
 }
 
 .glass-nav-bottom {
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: color-mix(in srgb, var(--panel) 97%, transparent);
 }
 
 .modal-backdrop-blur {
-    background-color: rgba(15, 23, 21, 0.70);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background-color: rgba(15, 23, 21, 0.72);
 }
 
 /* High-contrast floating chart tooltip & dark toast */
@@ -181,8 +168,6 @@ button:not(:disabled):active,
     background-color: rgba(20, 33, 28, 0.96);
     color: #FBFCFA;
     border: 1px solid rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
 }
 .chart-tooltip .tip-muted {
     color: #C6D3CC;
@@ -230,6 +215,20 @@ button:not(:disabled):active,
 .leaflet-bar a:hover {
     background-color: var(--surface) !important;
     color: var(--acc) !important;
+}
+.leaflet-interactive:focus {
+    outline: none !important;
+}
+.sipeka-map-tip {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 12px;
+    line-height: 1.35;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
 }
 
 /* Nonaktifkan dan kurangi seluruh animasi pulse yang distraktif */

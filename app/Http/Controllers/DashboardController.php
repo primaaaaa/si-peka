@@ -123,6 +123,7 @@ class DashboardController extends Controller
                 'laporan' => '/laporan',
                 'petugas' => '/petugas',
                 'adminSpots' => '/admin/spots',
+                'boundaries' => asset('geo/jakarta_boundaries.geojson'),
             ],
             'spots' => $sampleSpots->values()->all(),
             'totalSpots' => $totalSpots,

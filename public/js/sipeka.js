@@ -1532,8 +1532,186 @@ function initSpotInfiniteScroll() {
 let spotActiveTab = 'list';
 let mapActiveKab = 'SEMUA';
 let mapActiveStatus = 'darurat';
+let mapShowBoundaries = true;
 let kedaruratanMap = null;
 let kedaruratanLayerGroup = null;
+let kedaruratanMarkerRenderer = null;
+let jakartaBoundaryLayer = null;
+let jakartaBoundaryRenderer = null;
+let jakartaGeoJsonCache = null;
+let jakartaGeoJsonPromise = null;
+
+const KAB_BOUNDARY_META = {
+    '31.71': { color: '#2563EB', label: 'Kota Adm. Jakarta Pusat' },
+    '31.72': { color: '#0D9488', label: 'Kota Adm. Jakarta Utara' },
+    '31.73': { color: '#9333EA', label: 'Kota Adm. Jakarta Barat' },
+    '31.74': { color: '#DB2777', label: 'Kota Adm. Jakarta Selatan' },
+    '31.75': { color: '#92400E', label: 'Kota Adm. Jakarta Timur' },
+};
+
+function getBoundaryMeta(props = {}) {
+    if (props.kdpkab && KAB_BOUNDARY_META[props.kdpkab]) {
+        return KAB_BOUNDARY_META[props.kdpkab];
+    }
+    const norm = normalizeWilayah(props.kab || '');
+    if (norm.includes('PUSAT')) return KAB_BOUNDARY_META['31.71'];
+    if (norm.includes('UTARA')) return KAB_BOUNDARY_META['31.72'];
+    if (norm.includes('BARAT')) return KAB_BOUNDARY_META['31.73'];
+    if (norm.includes('SELATAN')) return KAB_BOUNDARY_META['31.74'];
+    return KAB_BOUNDARY_META['31.75'];
+}
+
+function getBoundaryStyle(feature) {
+    const props = (feature && feature.properties) || {};
+    const meta = getBoundaryMeta(props);
+    const isAll = !mapActiveKab || mapActiveKab === 'SEMUA';
+    const isSelected = !isAll && isWilayahMatch(props.kab || '', mapActiveKab);
+
+    if (isAll) {
+        return {
+            color: meta.color,
+            weight: 1.5,
+            opacity: 0.85,
+            fillColor: meta.color,
+            fillOpacity: 0.22,
+        };
+    }
+
+    return isSelected
+        ? {
+            color: meta.color,
+            weight: 2.5,
+            opacity: 0.95,
+            fillColor: meta.color,
+            fillOpacity: 0.30,
+        }
+        : {
+            color: meta.color,
+            weight: 0.8,
+            opacity: 0.28,
+            fillColor: meta.color,
+            fillOpacity: 0.05,
+        };
+}
+
+function loadJakartaBoundariesLayer() {
+    if (!kedaruratanMap) return Promise.resolve(null);
+    if (jakartaBoundaryLayer) {
+        if (mapShowBoundaries && !kedaruratanMap.hasLayer(jakartaBoundaryLayer)) {
+            jakartaBoundaryLayer.addTo(kedaruratanMap);
+        }
+        jakartaBoundaryLayer.setStyle(getBoundaryStyle);
+        return Promise.resolve(jakartaBoundaryLayer);
+    }
+
+    if (!jakartaGeoJsonPromise) {
+        const boundariesUrl = getEndpoint('boundaries', '/geo/jakarta_boundaries.geojson');
+        jakartaGeoJsonPromise = fetch(boundariesUrl)
+            .then(res => {
+                if (res.ok) return res.json();
+                if (boundariesUrl !== '/geo/jakarta_boundaries.geojson') {
+                    return fetch('/geo/jakarta_boundaries.geojson').then(r => (r.ok ? r.json() : null));
+                }
+                return null;
+            })
+            .then(data => {
+                jakartaGeoJsonCache = data;
+                if (!data) jakartaGeoJsonPromise = null;
+                return data;
+            })
+            .catch(() => {
+                jakartaGeoJsonPromise = null;
+                return null;
+            });
+    }
+
+    return jakartaGeoJsonPromise.then(geoData => {
+        if (!geoData || !kedaruratanMap || jakartaBoundaryLayer) return jakartaBoundaryLayer;
+
+        if (!kedaruratanMap.getPane('boundaryPane')) {
+            const pane = kedaruratanMap.createPane('boundaryPane');
+            pane.style.zIndex = '320';
+        }
+        if (!jakartaBoundaryRenderer) {
+            jakartaBoundaryRenderer = L.canvas({ pane: 'boundaryPane', padding: 0.5 });
+        }
+
+        jakartaBoundaryLayer = L.geoJSON(geoData, {
+            pane: 'boundaryPane',
+            renderer: jakartaBoundaryRenderer,
+            smoothFactor: 2.0,
+            style: getBoundaryStyle,
+            onEachFeature: (feature, layer) => {
+                const props = feature.properties || {};
+                const meta = getBoundaryMeta(props);
+                const areaTxt = Number(props.luas_km2 || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+                layer.on({
+                    mouseover: (e) => {
+                        if (isMapInteracting) return;
+                        const target = e.target;
+                        target.setStyle({
+                            color: '#14211C',
+                            weight: 2.8,
+                            opacity: 1,
+                            fillColor: meta.color,
+                            fillOpacity: 0.42,
+                        });
+                        if (sharedRegionTooltip && kedaruratanMap) {
+                            sharedRegionTooltip
+                                .setLatLng(e.latlng)
+                                .setContent(`<strong>Kec. ${escapeHtmlAttr(props.kec || '-')}</strong><br><span style="opacity:.8;font-size:11px">${escapeHtmlAttr(props.kab || meta.label)} · ${areaTxt} km²</span>`)
+                                .openOn(kedaruratanMap);
+                        }
+                    },
+                    mouseout: (e) => {
+                        if (jakartaBoundaryLayer) {
+                            jakartaBoundaryLayer.resetStyle(e.target);
+                        }
+                        if (sharedRegionTooltip && kedaruratanMap) {
+                            kedaruratanMap.closeTooltip(sharedRegionTooltip);
+                        }
+                    },
+                    click: (e) => {
+                        if (kedaruratanMap && e.target.getBounds) {
+                            kedaruratanMap.fitBounds(e.target.getBounds(), {
+                                padding: [32, 32],
+                                maxZoom: 14,
+                                animate: false,
+                            });
+                        }
+                    },
+                });
+            },
+        });
+
+        if (mapShowBoundaries) {
+            jakartaBoundaryLayer.addTo(kedaruratanMap);
+            kedaruratanMap.invalidateSize();
+        }
+        return jakartaBoundaryLayer;
+    });
+}
+
+function toggleMapBoundaries() {
+    mapShowBoundaries = !mapShowBoundaries;
+    const btn = document.getElementById('btnToggleBoundaries');
+
+    if (btn) {
+        btn.textContent = mapShowBoundaries ? 'Batas Wilayah: Aktif' : 'Batas Wilayah: Nonaktif';
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ' +
+            (mapShowBoundaries
+                ? 'bg-acc/10 border border-acc/30 text-acc'
+                : 'bg-panel border border-line text-mut hover:text-ink');
+    }
+
+    if (!kedaruratanMap) return;
+    if (mapShowBoundaries) {
+        loadJakartaBoundariesLayer();
+    } else if (jakartaBoundaryLayer && kedaruratanMap.hasLayer(jakartaBoundaryLayer)) {
+        kedaruratanMap.removeLayer(jakartaBoundaryLayer);
+    }
+}
 
 function switchSpotTab(tab) {
     spotActiveTab = tab === 'map' ? 'map' : 'list';
@@ -1567,6 +1745,11 @@ function filterMapByKabupaten(kab) {
             (active
                 ? 'bg-acc text-white border border-acc shadow-2xs'
                 : 'bg-surface text-mut border border-line hover:border-ink hover:text-ink');
+        const dotEl = badge.querySelector('.map-kab-dot');
+        if (dotEl) {
+            dotEl.classList.toggle('ring-2', active);
+            dotEl.classList.toggle('ring-white/80', active);
+        }
         const countEl = badge.querySelector('.map-kab-count');
         if (countEl) {
             countEl.className = 'map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ' +
@@ -1574,6 +1757,9 @@ function filterMapByKabupaten(kab) {
         }
     });
 
+    if (jakartaBoundaryLayer) {
+        jakartaBoundaryLayer.setStyle(getBoundaryStyle);
+    }
     renderKedaruratanMapMarkers();
 }
 
@@ -1623,19 +1809,47 @@ function initOrUpdateKedaruratanMap() {
     }
 
     if (!kedaruratanMap) {
+        const jakartaBounds = L.latLngBounds([-6.42, 106.64], [-6.03, 107.02]);
         kedaruratanMap = L.map(mapEl, {
             center: [-6.2088, 106.8456],
             zoom: 11,
+            minZoom: 11,
+            maxZoom: 17,
+            maxBounds: jakartaBounds,
+            maxBoundsViscosity: 1.0,
+            bounceAtZoomLimits: false,
+            zoomAnimation: false,
+            fadeAnimation: false,
+            markerZoomAnimation: false,
             zoomControl: true,
             scrollWheelZoom: true,
+            preferCanvas: true,
         });
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
+            minZoom: 11,
+            maxZoom: 17,
+            updateWhenIdle: true,
+            updateWhenZooming: false,
+            keepBuffer: 4,
             attribution: '&copy; OpenStreetMap contributors',
         }).addTo(kedaruratanMap);
 
+        sharedRegionTooltip = L.tooltip({ direction: 'top', offset: [0, -8], className: 'sipeka-map-tip' });
+        sharedSpotTooltip = L.tooltip({ direction: 'top', offset: [0, -8], className: 'sipeka-map-tip' });
+
+        kedaruratanMap.on('movestart zoomstart dragstart', () => {
+            isMapInteracting = true;
+            if (sharedRegionTooltip) kedaruratanMap.closeTooltip(sharedRegionTooltip);
+            if (sharedSpotTooltip) kedaruratanMap.closeTooltip(sharedSpotTooltip);
+        });
+        kedaruratanMap.on('moveend zoomend dragend', () => {
+            isMapInteracting = false;
+        });
+
+        kedaruratanMarkerRenderer = L.canvas({ padding: 0.5 });
         kedaruratanLayerGroup = L.layerGroup().addTo(kedaruratanMap);
+        loadJakartaBoundariesLayer();
     }
 
     if (SIPEKA_ALL_SPOTS.length <= 50) {
@@ -1719,7 +1933,21 @@ function renderKedaruratanMapMarkers() {
     const emptyEl = document.getElementById('kedaruratanMapEmpty');
     if (emptyEl) emptyEl.classList.toggle('hidden', visibleSpots.length > 0);
 
-    if (visibleSpots.length === 0) return;
+    if (visibleSpots.length === 0) {
+        if (jakartaBoundaryLayer && mapActiveKab && mapActiveKab !== 'SEMUA') {
+            const matchedBounds = L.latLngBounds([]);
+            jakartaBoundaryLayer.eachLayer(layer => {
+                const kabName = layer.feature?.properties?.kab || '';
+                if (isWilayahMatch(kabName, mapActiveKab) && layer.getBounds) {
+                    matchedBounds.extend(layer.getBounds());
+                }
+            });
+            if (matchedBounds.isValid()) {
+                kedaruratanMap.fitBounds(matchedBounds, { padding: [36, 36], maxZoom: 13, animate: true });
+            }
+        }
+        return;
+    }
 
     const latLngs = [];
     // Urutkan rendering agar titik Siaga (merah) berada di lapisan paling atas
@@ -1737,6 +1965,7 @@ function renderKedaruratanMapMarkers() {
         const radius = st === 'siaga' ? 9 : (st === 'waspada' ? 6.5 : 5.5);
 
         const marker = L.circleMarker([lat, lng], {
+            renderer: kedaruratanMarkerRenderer,
             radius,
             color: strokeColor,
             weight: st === 'siaga' ? 2.2 : 1.5,
@@ -1744,11 +1973,24 @@ function renderKedaruratanMapMarkers() {
             fillOpacity: st === 'siaga' ? 0.95 : 0.85,
         });
 
-        marker.bindTooltip(`${spot.lps} (${Number(spot.ml_prediksi_m3 ?? 1.1)} m³)`, {
-            direction: 'top',
-            offset: [0, -6],
+        marker.on('mouseover', () => {
+            if (isMapInteracting || !sharedSpotTooltip || !kedaruratanMap) return;
+            sharedSpotTooltip
+                .setLatLng([lat, lng])
+                .setContent(`<strong>${escapeHtmlAttr(spot.lps)}</strong><br><span style="opacity:.8;font-size:11px">${Number(spot.ml_prediksi_m3 ?? 1.1)} m³</span>`)
+                .openOn(kedaruratanMap);
         });
-        marker.bindPopup(buildMapPopupHtml(spot));
+        marker.on('mouseout', () => {
+            if (sharedSpotTooltip && kedaruratanMap) {
+                kedaruratanMap.closeTooltip(sharedSpotTooltip);
+            }
+        });
+        marker.on('click', () => {
+            if (!marker.getPopup()) {
+                marker.bindPopup(buildMapPopupHtml(spot));
+            }
+            marker.openPopup();
+        });
         marker.addTo(kedaruratanLayerGroup);
         latLngs.push([lat, lng]);
     });
@@ -1757,7 +1999,7 @@ function renderKedaruratanMapMarkers() {
         kedaruratanMap.fitBounds(L.latLngBounds(latLngs), {
             padding: [36, 36],
             maxZoom: 14,
-            animate: true,
+            animate: false,
         });
     }
 }
@@ -1767,9 +2009,9 @@ function resetKedaruratanMapView() {
     const layers = kedaruratanLayerGroup ? kedaruratanLayerGroup.getLayers() : [];
     if (layers.length > 0) {
         const bounds = L.latLngBounds(layers.map(l => l.getLatLng()));
-        kedaruratanMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 14, animate: true });
+        kedaruratanMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 14, animate: false });
     } else {
-        kedaruratanMap.setView([-6.2088, 106.8456], 11, { animate: true });
+        kedaruratanMap.setView([-6.2088, 106.8456], 11, { animate: false });
     }
 }
 
@@ -3449,6 +3691,7 @@ window.switchSpotTab = switchSpotTab;
 window.filterMapByKabupaten = filterMapByKabupaten;
 window.filterMapByStatus = filterMapByStatus;
 window.resetKedaruratanMapView = resetKedaruratanMapView;
+window.toggleMapBoundaries = toggleMapBoundaries;
 window.drawR = drawR;
 window.drawP = drawP;
 window.go = go;
