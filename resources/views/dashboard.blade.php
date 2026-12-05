@@ -3,6 +3,7 @@
     @include('petugas.ringkasan')
     @include('petugas.prediksi')
     @include('petugas.titik-pantau')
+    @include('petugas.cek-rute')
     @include('petugas.laporan')
 
     <!-- ==================== VIEW MODULAR: ADMINISTRATOR ==================== -->

@@ -212,7 +212,7 @@ function series(k, timeframe = 'daily') {
 
 // --- Navigation & Role Management ---
 function go(t) {
-    const validTabs = ['ringkasan', 'prediksi', 'titik-pantau', 'laporan', 'master-lokasi', 'data-laporan', 'master-petugas'];
+    const validTabs = ['ringkasan', 'prediksi', 'titik-pantau', 'cek-rute', 'laporan', 'master-lokasi', 'data-laporan', 'master-petugas'];
     if (!validTabs.includes(t)) t = currentRole === 'admin' ? 'master-lokasi' : 'ringkasan';
 
     document.querySelectorAll('.view').forEach(v => {
@@ -263,6 +263,7 @@ function go(t) {
         }
     }
     if (t === 'laporan') ensureAllSpotsLoaded().then(() => populateSpotSelects('lap'));
+    if (t === 'cek-rute') ensureAllSpotsLoaded().then(() => renderCekRuteSpotList());
 }
 
 function setRole(role) {
@@ -327,7 +328,7 @@ function renderBottomNav(role) {
             </button>
         `;
     } else {
-        nav.className = 'lg:hidden fixed bottom-0 inset-x-0 z-40 bg-panel/95 backdrop-blur-md border-t border-line grid grid-cols-4 gap-1 px-2 pt-1.5 select-none shadow-lg';
+        nav.className = 'lg:hidden fixed bottom-0 inset-x-0 z-40 bg-panel border-t border-line grid grid-cols-5 gap-1 px-1.5 pt-1.5 select-none shadow-lg';
         nav.innerHTML = `
             <button data-t="ringkasan" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
@@ -340,6 +341,10 @@ function renderBottomNav(role) {
             <button data-t="titik-pantau" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/></svg>
                 Titik
+            </button>
+            <button data-t="cek-rute" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+                Rute
             </button>
             <button data-t="laporan" class="navb flex flex-col items-center gap-1 py-1.5 rounded-2xl text-[10px] font-bold text-ink">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
@@ -4108,7 +4113,186 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-// Explicit Global Exports for Inline HTML Handlers
+// --- View: Cek Rute Kunjungan ---
+const cekRuteSelectedIds = new Set();
+
+function updateCekRuteCounterUI() {
+    const count = cekRuteSelectedIds.size;
+    const counterEl = document.getElementById('ruteSelectedCounter');
+    const submitBtn = document.getElementById('btnSubmitCekRute');
+    const resetBtn = document.getElementById('btnResetCekRute');
+
+    if (counterEl) counterEl.textContent = `${count} dipilih`;
+    if (submitBtn) submitBtn.textContent = count > 0 ? `Cek Status Rute (${count} titik)` : 'Cek Status Rute';
+    if (resetBtn) resetBtn.classList.toggle('hidden', count === 0);
+}
+
+function renderCekRuteSpotList() {
+    const listEl = document.getElementById('ruteSpotList');
+    if (!listEl) return;
+
+    if (!Array.isArray(SIPEKA_ALL_SPOTS) || SIPEKA_ALL_SPOTS.length === 0) {
+        listEl.innerHTML = '<div class="px-4 py-6 text-center text-xs text-mut">Memuat daftar titik...</div>';
+        return;
+    }
+
+    const kota = document.getElementById('ruteKotaFilter')?.value || '';
+    const q = (document.getElementById('ruteSearchInput')?.value || '').trim().toLowerCase();
+
+    const filtered = SIPEKA_ALL_SPOTS.filter(spot => {
+        if (kota && !isWilayahMatch(spot.kab || spot.wilayah_grup, kota)) return false;
+        if (q) {
+            const hay = `${spot.lps || ''} ${spot.kel || ''} ${spot.kec || ''} ${spot.kab || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    updateCekRuteCounterUI();
+
+    if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="px-4 py-6 text-center text-xs text-mut">Tidak ada titik yang cocok dengan pencarian.</div>';
+        return;
+    }
+
+    const frag = document.createDocumentFragment();
+    filtered.forEach(spot => {
+        const idStr = String(spot.id_spot);
+        const checked = cekRuteSelectedIds.has(idStr);
+
+        const label = document.createElement('label');
+        label.className = 'flex items-start gap-3 px-3.5 py-2.5 cursor-pointer transition select-none ' +
+            (checked ? 'bg-acc/10' : 'hover:bg-panel');
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = checked;
+        cb.className = 'mt-0.5 rounded border-line text-acc focus:ring-acc shrink-0';
+        cb.onchange = () => toggleCekRuteSpot(idStr);
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0 flex-1';
+
+        const title = document.createElement('div');
+        title.className = 'text-xs font-bold text-ink truncate';
+        title.textContent = spot.lps || '-';
+
+        const sub = document.createElement('div');
+        sub.className = 'text-[11px] text-mut truncate';
+        const kecTxt = spot.kec ? `${spot.kec} · ` : '';
+        sub.textContent = `${kecTxt}${spot.kab || spot.wilayah_grup || ''}`;
+
+        info.appendChild(title);
+        info.appendChild(sub);
+        label.appendChild(cb);
+        label.appendChild(info);
+        frag.appendChild(label);
+    });
+
+    listEl.innerHTML = '';
+    listEl.appendChild(frag);
+}
+
+function toggleCekRuteSpot(idSpot) {
+    const idStr = String(idSpot);
+    if (cekRuteSelectedIds.has(idStr)) {
+        cekRuteSelectedIds.delete(idStr);
+    } else {
+        cekRuteSelectedIds.add(idStr);
+    }
+    updateCekRuteCounterUI();
+    renderCekRuteSpotList();
+}
+
+function resetCekRuteSelection() {
+    cekRuteSelectedIds.clear();
+    const searchEl = document.getElementById('ruteSearchInput');
+    if (searchEl) searchEl.value = '';
+    updateCekRuteCounterUI();
+    renderCekRuteSpotList();
+
+    document.getElementById('ruteResultEmpty')?.classList.remove('hidden');
+    document.getElementById('ruteResultContent')?.classList.add('hidden');
+    const subEl = document.getElementById('ruteResultSubtitle');
+    if (subEl) subEl.textContent = 'Daftar titik yang dipilih akan muncul di sini.';
+}
+
+function handleSubmitCekRute() {
+    if (cekRuteSelectedIds.size === 0) {
+        showToast('Pilih minimal 1 titik untuk dicek rutenya.', 'warn');
+        return;
+    }
+
+    const selectedSpots = SIPEKA_ALL_SPOTS.filter(s => cekRuteSelectedIds.has(String(s.id_spot)));
+    const priorityRank = { siaga: 0, waspada: 1, normal: 2 };
+    selectedSpots.sort((a, b) => {
+        const ra = priorityRank[a.ml_status || 'normal'] ?? 2;
+        const rb = priorityRank[b.ml_status || 'normal'] ?? 2;
+        if (ra !== rb) return ra - rb;
+        return Number(b.ml_prediksi_m3 ?? 0) - Number(a.ml_prediksi_m3 ?? 0);
+    });
+
+    let countSiaga = 0;
+    let countWaspada = 0;
+    let totalVol = 0;
+
+    selectedSpots.forEach(s => {
+        const st = s.ml_status || 'normal';
+        if (st === 'siaga') countSiaga++;
+        else if (st === 'waspada') countWaspada++;
+        totalVol += Number(s.ml_prediksi_m3 ?? 0);
+    });
+
+    const elTotal = document.getElementById('ruteSumTotal');
+    const elSiaga = document.getElementById('ruteSumSiaga');
+    const elWaspada = document.getElementById('ruteSumWaspada');
+    const elVol = document.getElementById('ruteSumVolume');
+    const subEl = document.getElementById('ruteResultSubtitle');
+
+    if (elTotal) elTotal.textContent = String(selectedSpots.length);
+    if (elSiaga) elSiaga.textContent = String(countSiaga);
+    if (elWaspada) elWaspada.textContent = String(countWaspada);
+    if (elVol) elVol.textContent = `${totalVol.toFixed(1)} m³`;
+    if (subEl) {
+        subEl.textContent = `Menampilkan ${selectedSpots.length} titik rute (diurutkan dari status paling darurat).`;
+    }
+
+    const resultList = document.getElementById('ruteResultList');
+    if (resultList) {
+        resultList.innerHTML = selectedSpots.map((spot, idx) => {
+            const st = spot.ml_status || 'normal';
+            const statusLabel = st === 'siaga' ? 'Siaga Lonjakan' : (st === 'waspada' ? 'Waspada' : 'Normal');
+            const badgeCls = st === 'siaga'
+                ? 'bg-[#DC2626]/10 text-[#DC2626] border-[#DC2626]/25'
+                : (st === 'waspada'
+                    ? 'bg-amber-500/10 text-amber-700 border-amber-500/25'
+                    : 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20');
+            const vol = Number(spot.ml_prediksi_m3 ?? 0).toFixed(1);
+            const loc = [spot.kel, spot.kec, spot.kab || spot.wilayah_grup].filter(Boolean).join(', ');
+
+            return `
+                <div class="px-4 py-3 flex items-center justify-between gap-3 bg-surface">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <span class="text-xs font-bold text-mut num w-5 shrink-0 pt-0.5">${idx + 1}.</span>
+                        <div class="min-w-0">
+                            <div class="text-xs sm:text-sm font-bold text-ink truncate">${escapeHtmlAttr(spot.lps || '-')}</div>
+                            <div class="text-[11px] text-mut truncate">${escapeHtmlAttr(loc)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <span class="text-xs font-bold text-ink num">${vol} m³</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls} whitespace-nowrap">${statusLabel}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    document.getElementById('ruteResultEmpty')?.classList.add('hidden');
+    document.getElementById('ruteResultContent')?.classList.remove('hidden');
+}
+
+// --- Explicit Global Exports for Inline HTML Handlers ---
 window.filterByWilayah = filterByWilayah;
 window.filterSpotCards = filterSpotCards;
 window.loadMoreSpots = loadMoreSpots;
@@ -4123,6 +4307,10 @@ window.onLapKotaChange = onLapKotaChange;
 window.onLapKecamatanChange = onLapKecamatanChange;
 window.filterLapSpotOptions = filterLapSpotOptions;
 window.toggleLapTitikDropdown = toggleLapTitikDropdown;
+window.renderCekRuteSpotList = renderCekRuteSpotList;
+window.toggleCekRuteSpot = toggleCekRuteSpot;
+window.resetCekRuteSelection = resetCekRuteSelection;
+window.handleSubmitCekRute = handleSubmitCekRute;
 window.selectLapSpotOption = selectLapSpotOption;
 window.clearLapSpotSelection = clearLapSpotSelection;
 window.toggleLapPetugasDropdown = toggleLapPetugasDropdown;
