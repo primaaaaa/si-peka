@@ -11,13 +11,13 @@
 
     <div class="grid lg:grid-cols-12 gap-5 items-start">
         <!-- Panel Pilih & Cari Titik Rute -->
-        <div class="lg:col-span-5 rounded-2xl bg-panel border border-line p-4 sm:p-5 space-y-3.5">
+        <div class="lg:col-span-5 rounded-2xl bg-panel border border-line p-4 sm:p-5 space-y-3">
             <div class="flex items-center justify-between gap-2">
                 <h2 class="font-head font-bold text-sm sm:text-base text-ink">Pilih Titik Tujuan</h2>
                 <span id="ruteSelectedCounter" class="text-xs font-bold text-acc">0 dipilih</span>
             </div>
 
-            <div class="space-y-2.5">
+            <div class="space-y-2">
                 <select id="ruteKotaFilter" onchange="renderCekRuteSpotList()" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-surface border border-line text-ink focus:border-acc focus:ring-1 focus:ring-acc outline-none">
                     <option value="">Semua Kota Jakarta</option>
                     <option value="JAKARTA PUSAT">Jakarta Pusat</option>
@@ -35,12 +35,12 @@
             </div>
 
             <!-- Daftar Pilihan Titik -->
-            <div id="ruteSpotList" class="max-h-[340px] overflow-y-auto rounded-xl border border-line bg-surface divide-y divide-line/60">
+            <div id="ruteSpotList" class="max-h-[210px] overflow-y-auto rounded-xl border border-line bg-surface divide-y divide-line/60">
                 <div class="px-4 py-6 text-center text-xs text-mut">Memuat daftar titik...</div>
             </div>
 
-            <!-- Aksi Submit & Reset -->
-            <div class="flex items-center gap-2 pt-1">
+            <!-- Aksi Submit & Reset di Bawah Form -->
+            <div class="flex items-center gap-2 pt-0.5">
                 <button type="button" id="btnSubmitCekRute" onclick="handleSubmitCekRute()"
                     class="flex-1 py-2.5 px-4 rounded-xl bg-acc hover:bg-acc/90 text-white font-bold text-xs sm:text-sm transition active:scale-[0.99]">
                     Cek Status Rute
@@ -88,8 +88,8 @@
                     </div>
                 </div>
 
-                <!-- Daftar Tempat yang Dipilih -->
-                <div id="ruteResultList" class="divide-y divide-line border border-line rounded-xl bg-surface overflow-hidden"></div>
+                <!-- Daftar Tempat yang Dipilih (Scrollable) -->
+                <div id="ruteResultList" class="max-h-[260px] overflow-y-auto divide-y divide-line border border-line rounded-xl bg-surface"></div>
             </div>
         </div>
     </div>

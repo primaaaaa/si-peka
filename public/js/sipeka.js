@@ -238,12 +238,16 @@ function go(t) {
         mapFilterIsFloating = false;
         mapFilterPinnedOpen = false;
         syncMapFilterFloatingUI();
+        spotListFilterIsFloating = false;
+        spotListFilterPinnedOpen = false;
+        syncSpotListFloatingUI();
     }
 
     if (t === 'ringkasan') drawR();
     if (t === 'prediksi') drawP();
     if (t === 'titik-pantau') {
         ensureAllSpotsLoaded();
+        initSpotListFloatingObserver();
         // Tab titik-pantau menggunakan lazy loading. Titik awal (12 titik) sudah di-render oleh Blade.
         // Hanya muat jika grid kosong (misal setelah reset filter).
         const grid = document.getElementById('spotCardsGrid');
@@ -1387,11 +1391,17 @@ async function loadAllSpots() {
     if (btnAll) btnAll.disabled = false;
 }
 
-function filterSpotCards() {
+function filterSpotCards(val = null) {
+    const inputMain = document.getElementById('searchSpotInput');
+    const inputFloat = document.getElementById('searchSpotInputFloat');
+    if (val !== null) {
+        if (inputMain && inputMain.value !== val) inputMain.value = val;
+        if (inputFloat && inputFloat.value !== val) inputFloat.value = val;
+    }
     clearTimeout(spotSearchTimer);
     spotSearchTimer = setTimeout(() => {
-        const input = document.getElementById('searchSpotInput');
-        spotSearchQuery = input?.value.trim().toLowerCase() || '';
+        const raw = val !== null ? val : (inputMain?.value || inputFloat?.value || '');
+        spotSearchQuery = String(raw).trim().toLowerCase();
         fetchAndResetSpotGrid();
     }, 150);
 }
@@ -1410,6 +1420,7 @@ function filterByWilayah(wil) {
                 : 'bg-surface text-mut border border-line hover:border-ink hover:text-ink');
     });
 
+    syncSpotListFloatingUI();
     fetchAndResetSpotGrid();
 }
 
@@ -1739,9 +1750,94 @@ function toggleMapBoundaries() {
 }
 
 let mapFilterScrollTicking = false;
+let spotListFilterIsFloating = false;
+let spotListFilterPinnedOpen = false;
+let spotListFilterObserver = false;
+let spotListScrollTicking = false;
+
+function updateSpotListFloatingState() {
+    const viewActive = document.getElementById('v-titik-pantau')?.classList.contains('on');
+    if (!viewActive || spotActiveTab !== 'list') {
+        if (spotListFilterIsFloating) {
+            spotListFilterIsFloating = false;
+            spotListFilterPinnedOpen = false;
+            syncSpotListFloatingUI();
+        }
+        return;
+    }
+    const card = document.getElementById('spotListFilterCard');
+    if (!card) return;
+
+    const topThreshold = window.innerWidth >= 1024 ? 12 : 70;
+    const rect = card.getBoundingClientRect();
+    const shouldFloat = rect.top < topThreshold;
+
+    if (shouldFloat !== spotListFilterIsFloating) {
+        spotListFilterIsFloating = shouldFloat;
+        if (!shouldFloat) {
+            spotListFilterPinnedOpen = false;
+        }
+        syncSpotListFloatingUI();
+    }
+}
+
+function initSpotListFloatingObserver() {
+    if (!spotListFilterObserver) {
+        const onScrollOrResize = () => {
+            if (spotListScrollTicking) return;
+            spotListScrollTicking = true;
+            requestAnimationFrame(() => {
+                spotListScrollTicking = false;
+                updateSpotListFloatingState();
+            });
+        };
+        window.addEventListener('scroll', onScrollOrResize, { passive: true });
+        window.addEventListener('resize', onScrollOrResize, { passive: true });
+        spotListFilterObserver = true;
+    }
+    updateSpotListFloatingState();
+}
+
+function syncSpotListFloatingUI() {
+    const card = document.getElementById('spotListFilterCard');
+    const overlay = document.getElementById('spotListFloatingOverlay');
+    const expanded = document.getElementById('spotListFloatingExpanded');
+    const btnLabel = document.getElementById('btnToggleSpotListFilterLabel');
+    const btnIcon = document.getElementById('btnToggleSpotListFilterIcon');
+    const sumWil = document.getElementById('spotListFilterSummaryWil');
+
+    if (sumWil) {
+        const wilLabelMap = {
+            'SEMUA': 'Semua Wilayah',
+            'JAKARTA PUSAT': 'Jakarta Pusat',
+            'JAKARTA UTARA': 'Jakarta Utara',
+            'JAKARTA BARAT': 'Jakarta Barat',
+            'JAKARTA SELATAN': 'Jakarta Selatan',
+            'JAKARTA TIMUR': 'Jakarta Timur',
+        };
+        sumWil.textContent = wilLabelMap[spotActiveWilayah] || spotActiveWilayah || 'Semua Wilayah';
+    }
+
+    const viewActive = document.getElementById('v-titik-pantau')?.classList.contains('on');
+    const showOverlay = Boolean(viewActive && spotActiveTab === 'list' && spotListFilterIsFloating);
+    if (card) {
+        card.classList.toggle('opacity-0', showOverlay);
+        card.classList.toggle('pointer-events-none', showOverlay);
+    }
+    if (overlay) overlay.classList.toggle('hidden', !showOverlay);
+    if (expanded) expanded.classList.toggle('hidden', !(showOverlay && spotListFilterPinnedOpen));
+    if (btnLabel) btnLabel.textContent = spotListFilterPinnedOpen ? 'Tutup' : 'Filter';
+    if (btnIcon) btnIcon.classList.toggle('rotate-180', spotListFilterPinnedOpen);
+}
+
+function toggleSpotListFilterExpand() {
+    spotListFilterPinnedOpen = !spotListFilterPinnedOpen;
+    syncSpotListFloatingUI();
+}
 
 function updateMapFilterFloatingState() {
-    if (spotActiveTab !== 'map') {
+    const viewActive = document.getElementById('v-titik-pantau')?.classList.contains('on');
+    if (!viewActive || spotActiveTab !== 'map') {
         if (mapFilterIsFloating) {
             mapFilterIsFloating = false;
             mapFilterPinnedOpen = false;
@@ -1844,14 +1940,18 @@ function switchSpotTab(tab) {
     });
 
     if (spotActiveTab === 'map') {
+        spotListFilterIsFloating = false;
+        spotListFilterPinnedOpen = false;
         initMapFilterFloatingObserver();
         initOrUpdateKedaruratanMap();
         setTimeout(() => kedaruratanMap?.invalidateSize(), 60);
     } else {
         mapFilterIsFloating = false;
         mapFilterPinnedOpen = false;
+        initSpotListFloatingObserver();
     }
     syncMapFilterFloatingUI();
+    syncSpotListFloatingUI();
 }
 
 function filterMapByKabupaten(kab) {
@@ -4167,7 +4267,8 @@ function renderCekRuteSpotList() {
         const cb = document.createElement('input');
         cb.type = 'checkbox';
         cb.checked = checked;
-        cb.className = 'mt-0.5 rounded border-line text-acc focus:ring-acc shrink-0';
+        cb.className = 'mt-0.5 w-4 h-4 rounded border-line text-acc accent-acc focus:ring-acc shrink-0 cursor-pointer';
+        cb.style.accentColor = 'var(--acc)';
         cb.onchange = () => toggleCekRuteSpot(idStr);
 
         const info = document.createElement('div');
@@ -4303,6 +4404,7 @@ window.filterMapByStatus = filterMapByStatus;
 window.resetKedaruratanMapView = resetKedaruratanMapView;
 window.toggleMapBoundaries = toggleMapBoundaries;
 window.toggleMapFilterExpand = toggleMapFilterExpand;
+window.toggleSpotListFilterExpand = toggleSpotListFilterExpand;
 window.onLapKotaChange = onLapKotaChange;
 window.onLapKecamatanChange = onLapKecamatanChange;
 window.filterLapSpotOptions = filterLapSpotOptions;

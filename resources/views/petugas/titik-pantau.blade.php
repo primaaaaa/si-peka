@@ -32,12 +32,12 @@
 
     <!-- TAB 1: DAFTAR TITIK PANTAU -->
     <div id="spotTabList" class="space-y-6">
-    <!-- Filter & Pencarian Titik Lokasi (Rapih, Bersih, Tanpa Scrollbar Geser) -->
-    <div class="p-4 sm:p-5 rounded-3xl bg-panel border border-line shadow-subtle space-y-3.5">
+    <!-- Filter & Pencarian Titik Lokasi (Statis dalam flow agar scroll mulus tanpa ngadet) -->
+    <div id="spotListFilterCard" class="p-4 sm:p-5 rounded-3xl bg-panel border border-line shadow-subtle space-y-3.5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="relative w-full sm:w-96">
                 <svg class="absolute left-3.5 top-3 w-4 h-4 text-mut" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input type="text" id="searchSpotInput" oninput="filterSpotCards()" placeholder="Cari nama kali, saluran PHB, atau kelurahan..." class="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink placeholder:text-mut focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
+                <input type="text" id="searchSpotInput" oninput="filterSpotCards(this.value)" placeholder="Cari nama kali, saluran PHB, atau kelurahan..." class="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-2xl bg-surface border border-line text-ink placeholder:text-mut focus:border-acc focus:ring-1 focus:ring-acc transition outline-none">
             </div>
 
             <div class="text-xs text-mut font-medium flex items-center gap-2 self-start sm:self-auto">
@@ -56,6 +56,52 @@
             <button type="button" onclick="filterByWilayah('JAKARTA BARAT')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95 whitespace-nowrap" data-wil="JAKARTA BARAT">Jakarta Barat</button>
             <button type="button" onclick="filterByWilayah('JAKARTA SELATAN')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95 whitespace-nowrap" data-wil="JAKARTA SELATAN">Jakarta Selatan</button>
             <button type="button" onclick="filterByWilayah('JAKARTA TIMUR')" class="spot-filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition active:scale-95 whitespace-nowrap" data-wil="JAKARTA TIMUR">Jakarta Timur</button>
+        </div>
+    </div>
+
+    <!-- Floating Bar Tab + Pencarian + Filter Daftar Titik (Solid bg-[#FBFCFA], bebas ngadet) -->
+    <div id="spotListFloatingOverlay" class="hidden fixed top-[70px] lg:top-3 inset-x-0 lg:left-64 z-[35] px-4 sm:px-6 lg:px-10 pointer-events-none">
+        <div class="max-w-[1320px] mx-auto pointer-events-auto">
+            <div class="rounded-2xl bg-[#FBFCFA] border border-line shadow-xl px-3.5 sm:px-4 py-2.5 space-y-2.5">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <!-- Switch Tab -->
+                        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-surface border border-line select-none" role="tablist" aria-label="Mode tampilan titik kedaruratan">
+                            <button type="button" onclick="switchSpotTab('list')" role="tab" aria-selected="true" class="spot-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap bg-acc text-white shadow-sm" data-spot-tab="list">
+                                <span>Daftar Titik</span>
+                            </button>
+                            <button type="button" onclick="switchSpotTab('map')" role="tab" aria-selected="false" class="spot-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap bg-surface text-mut hover:text-ink" data-spot-tab="map">
+                                <span>Peta Kedaruratan</span>
+                            </button>
+                        </div>
+
+                        <span id="spotListFilterSummaryWil" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-surface text-ink border border-line">Semua Wilayah</span>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-1 md:max-w-md justify-end">
+                        <div class="relative flex-1">
+                            <svg class="absolute left-3 top-2 w-3.5 h-3.5 text-mut pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                            <input type="text" id="searchSpotInputFloat" oninput="filterSpotCards(this.value)" placeholder="Cari nama kali, PHB, kelurahan..."
+                                class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-surface border border-line text-ink placeholder:text-mut focus:border-acc focus:ring-1 focus:ring-acc outline-none">
+                        </div>
+                        <button type="button" id="btnToggleSpotListFilter" onclick="toggleSpotListFilterExpand()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-acc hover:bg-acc/90 text-white font-bold text-xs transition shrink-0">
+                            <span id="btnToggleSpotListFilterLabel">Filter</span>
+                            <svg id="btnToggleSpotListFilterIcon" class="w-3.5 h-3.5 transition-transform duration-150" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Expanded Wilayah Chips Inside Solid Floating Card -->
+                <div id="spotListFloatingExpanded" class="hidden pt-2.5 border-t border-line flex flex-wrap items-center gap-1.5 select-none">
+                    <span class="text-xs font-bold text-mut mr-1">Wilayah:</span>
+                    <button type="button" onclick="filterByWilayah('SEMUA')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-bold bg-acc text-white border border-acc transition whitespace-nowrap" data-wil="SEMUA">Semua</button>
+                    <button type="button" onclick="filterByWilayah('JAKARTA PUSAT')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition whitespace-nowrap" data-wil="JAKARTA PUSAT">Pusat</button>
+                    <button type="button" onclick="filterByWilayah('JAKARTA UTARA')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition whitespace-nowrap" data-wil="JAKARTA UTARA">Utara</button>
+                    <button type="button" onclick="filterByWilayah('JAKARTA BARAT')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition whitespace-nowrap" data-wil="JAKARTA BARAT">Barat</button>
+                    <button type="button" onclick="filterByWilayah('JAKARTA SELATAN')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition whitespace-nowrap" data-wil="JAKARTA SELATAN">Selatan</button>
+                    <button type="button" onclick="filterByWilayah('JAKARTA TIMUR')" class="spot-filter-chip px-3 py-1 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink transition whitespace-nowrap" data-wil="JAKARTA TIMUR">Timur</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -213,7 +259,7 @@
             <div class="pt-3 border-t border-line/60 flex flex-wrap items-center gap-2 select-none">
                 <span class="text-xs font-bold text-mut mr-1">Filter Kabupaten:</span>
                 <button type="button" onclick="filterMapByKabupaten('SEMUA')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-acc text-white border border-acc shadow-2xs transition active:scale-95 whitespace-nowrap" data-map-kab="SEMUA">
-                    <span>Semua Kabupaten</span>
+                    <span>Semua Wilayah</span>
                     <span class="map-kab-count px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/20 text-white">-</span>
                 </button>
                 <button type="button" onclick="filterMapByKabupaten('JAKARTA PUSAT')" class="spot-map-kab-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-surface text-mut border border-line hover:border-ink hover:text-ink transition active:scale-95 whitespace-nowrap" data-map-kab="JAKARTA PUSAT">
@@ -250,12 +296,17 @@
                 <div class="rounded-2xl bg-[#FBFCFA] border border-line shadow-xl px-4 py-2.5">
                     <div class="flex items-center justify-between gap-2.5 flex-wrap">
                         <div class="flex items-center gap-2 flex-wrap min-w-0">
-                            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-ink">
-                                <svg class="w-3.5 h-3.5 text-acc shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-                                <span>Filter Peta:</span>
-                            </span>
+                            <!-- Switch Tab -->
+                            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-surface border border-line select-none" role="tablist" aria-label="Mode tampilan titik kedaruratan">
+                                <button type="button" onclick="switchSpotTab('list')" role="tab" aria-selected="false" class="spot-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap bg-surface text-mut hover:text-ink" data-spot-tab="list">
+                                    <span>Daftar Titik</span>
+                                </button>
+                                <button type="button" onclick="switchSpotTab('map')" role="tab" aria-selected="true" class="spot-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap bg-acc text-white shadow-sm" data-spot-tab="map">
+                                    <span>Peta Kedaruratan</span>
+                                </button>
+                            </div>
                             <span id="mapFilterSummaryStatus" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-acc/12 text-acc border border-acc/25">Darurat (Siaga)</span>
-                            <span id="mapFilterSummaryKab" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface text-ink border border-line">Semua Kabupaten</span>
+                            <span id="mapFilterSummaryKab" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface text-ink border border-line">Semua Wilayah</span>
                             <span id="mapFilterSummaryCount" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface text-mut border border-line num">0 titik</span>
                         </div>
 
